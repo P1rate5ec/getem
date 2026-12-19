@@ -658,6 +658,13 @@ def test_a_full_disk_or_read_only_home_exits_1_with_a_clear_message(proc_world, 
         gh.mkdir()
         os.chmod(gh, 0o555)
         pre = _read_only_as_nobody
+        try:                                   # as root the child runs as nobody: it must reach python and the code
+            reach = subprocess.run([sys.executable, "-c", f"import os; os.listdir({str(ROOT / 'getem')!r})"],
+                                   preexec_fn=pre, capture_output=True, timeout=60).returncode == 0
+        except PermissionError:
+            reach = False
+        if not reach:
+            pytest.skip("an unprivileged user cannot reach this python or checkout (e.g. a venv in a 0700 temp folder)")
     else:
         pre = _full_disk
     p = subprocess.Popen([sys.executable, "-c", DRIVER, *argv], cwd=ROOT, env=env, preexec_fn=pre,
