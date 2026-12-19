@@ -756,6 +756,7 @@ def test_every_public_service_function_returns_the_envelope():
         "record_outcome": service.record_outcome(sid, "confirmed", "note"),
         "set_watch_input": service.set_watch_input(RADAR, load(RADAR)),
         "watch": service.watch(RADAR, offline=True, provider="mock"),
+        "recheck_form_d": service.recheck_form_d(RADAR, offline=True),
         "list_approvals": service.list_approvals(),
         "decide_approval": service.decide_approval(out["data"]["approvals_created"][0], "approve"),
         "doctor": service.doctor(),

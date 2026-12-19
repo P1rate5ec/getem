@@ -5,6 +5,8 @@ rdap_lookup         RDAP for .com at rdap.verisign.com: registration date and re
 site_status         one polite GET per name: status, final URL, parked-page heuristic
 cert_transparency   Cert Spotter: TLS certificates issued for the name
 edgar_form_d        SEC EDGAR full-text search for Form D filings
+edgar_form_d_search the same search, driven by trade and platform words (filing-first)
+edgar_form_d_details the public fields of a Form D's own XML (amount, state, related persons)
 
 Rules kept here: one feed download per day (cached on disk), a pause between calls to
 the same host, no personal contact fields are ever read from RDAP (registrant identity
@@ -15,6 +17,7 @@ real name and email from GETEM_CONTACT.
 from __future__ import annotations
 
 import base64
+import html
 import io
 import re
 import time
@@ -42,6 +45,11 @@ SITE_DELAY_S = 0.2
 CERT_DELAY_S = 1.0
 EDGAR_DELAY_S = 0.5                       # the SEC allows 10 requests a second; stay far below
 SEC_BANNED_UA_WORDS = ("contact", "github")  # the SEC answered 403 "undeclared automated tool" for these
+EDGAR_MAX_QUERIES = 6                     # per name lookup
+EDGAR_SEARCH_MAX_QUERIES = 40             # per filing-first search (one query per trade)
+EDGAR_DETAIL_MAX = 25                     # most filing XML documents read in one call
+FORM_D_XML_MAX_CHARS = 2_000_000
+FORM_D_MAX_PERSONS = 12
 
 PARKED_MARKERS = ("domain is for sale", "this domain is parked", "domain parking", "buy this domain",
                   "this domain may be for sale", "parked free", "sedoparking", "parkingcrew", "bodis.com",
@@ -318,6 +326,13 @@ def sec_user_agent() -> str:
     return raw
 
 
+def edgar_total(doc: Any) -> int | None:
+    """How many filings the search matched in all (one answer holds the first page only)."""
+    total = ((doc or {}).get("hits") or {}).get("total") if isinstance(doc, dict) else None
+    v = total.get("value") if isinstance(total, dict) else total
+    return v if isinstance(v, int) and not isinstance(v, bool) else None
+
+
 def parse_edgar_hits(doc: Any, query: str = "") -> list[dict[str, Any]]:
     """EDGAR full-text search answer -> Form D filings (D and D/A only)."""
     hits = ((doc or {}).get("hits") or {}).get("hits") if isinstance(doc, dict) else None
@@ -355,6 +370,59 @@ def parse_form_d_amounts(xml_text: Any) -> dict[str, Any]:
     return {"amount": num("totalOfferingAmount"), "amount_sold": num("totalAmountSold")}
 
 
+def _xml_text(block: str, tag: str, cap: int = 120) -> str | None:
+    m = re.search(rf"<{tag}>\s*([^<]*?)\s*</{tag}>", block)
+    if not m:
+        return None
+    v = re.sub(r"[\x00-\x1f\x7f]+", " ", html.unescape(m.group(1))).strip()
+    return v[:cap] or None
+
+
+def parse_form_d_xml(xml_text: Any) -> dict[str, Any]:
+    """The public fields of a Form D primary_doc.xml that the radar uses: amounts, the
+    issuer's name, state, legal form, year of incorporation and industry group, whether
+    it is an amendment, and the related persons' names and roles exactly as filed.
+
+    Read with plain pattern matching (no XML parser, so no entity-expansion tricks) and
+    capped in size. Street addresses and phone numbers in the filing are never read.
+    Anything absent is None (or an empty list): missing, not invented."""
+    x = str(xml_text or "")[:FORM_D_XML_MAX_CHARS]
+    issuer = (re.search(r"<primaryIssuer>(.*?)</primaryIssuer>", x, re.S) or [None, ""])[1]
+    addr = (re.search(r"<issuerAddress>(.*?)</issuerAddress>", issuer, re.S) or [None, ""])[1]
+    year = (re.search(r"<yearOfInc>(.*?)</yearOfInc>", issuer, re.S) or [None, ""])[1]
+    y = _xml_text(year, "value")
+    amend = _xml_text(x, "isAmendment")
+    first = _day(_xml_text((re.search(r"<dateOfFirstSale>(.*?)</dateOfFirstSale>", x, re.S) or [None, ""])[1], "value"))
+    persons: list[dict[str, Any]] = []
+    for block in re.findall(r"<relatedPersonInfo>(.*?)</relatedPersonInfo>", x, re.S):
+        nm = (re.search(r"<relatedPersonName>(.*?)</relatedPersonName>", block, re.S) or [None, ""])[1]
+        parts = [_xml_text(nm, t, 60) for t in ("firstName", "middleName", "lastName")]
+        name = " ".join(p for p in parts if p and p not in ("-", "N/A", "n/a"))
+        if not name:
+            continue
+        roles = [re.sub(r"\s+", " ", html.unescape(r)).strip()[:40]
+                 for r in re.findall(r"<relationship>\s*([^<]*?)\s*</relationship>", block)]
+        persons.append({"name": name[:120], "relationships": [r for r in roles if r]})
+        if len(persons) >= FORM_D_MAX_PERSONS:
+            break
+    return {**parse_form_d_amounts(x),
+            "entity_name": _xml_text(issuer, "entityName", 200),
+            "state": _xml_text(addr, "stateOrCountry", 20),
+            "jurisdiction": _xml_text(issuer, "jurisdictionOfInc", 60),
+            "entity_type": _xml_text(issuer, "entityType", 60),
+            "year_of_inc": int(y) if y and y.isdigit() and len(y) == 4 else None,
+            "industry_group": _xml_text(x, "industryGroupType", 80),
+            "fund_type": _xml_text(x, "investmentFundType", 80),
+            "is_amendment": {"true": True, "false": False}.get(str(amend).lower()) if amend else None,
+            "date_of_first_sale": first.isoformat() if first else None,
+            "related_persons": persons}
+
+
+def _queries(queries: Any, query: Any = None) -> list[str]:
+    raw = ([query] if query else []) + (list(queries) if isinstance(queries, (list, tuple)) else [queries] if queries else [])
+    return list(dict.fromkeys(str(q).strip() for q in raw if str(q or "").strip()))
+
+
 @connector
 def edgar_form_d(queries: Any = None, query: Any = None, since: Any = None, until: Any = None, limit: int = 10,
                  fetch_amounts: Any = True, **_: Any) -> list[dict[str, Any]]:
@@ -363,8 +431,7 @@ def edgar_form_d(queries: Any = None, query: Any = None, since: Any = None, unti
     the last 12 months). With fetch_amounts, the offering amount is read from the first
     few filings' own XML. Needs GETEM_CONTACT; see sec_user_agent."""
     ua = sec_user_agent()  # before any network call
-    qs = [str(q).strip() for q in ([query] if query else []) + (list(queries) if isinstance(queries, (list, tuple))
-                                                               else [queries] if queries else []) if str(q or "").strip()]
+    qs = _queries(queries, query)
     if not qs:
         raise ConnectorUnavailable("no search phrase given")
     end = _day(until) or datetime.now(timezone.utc).date()
@@ -372,7 +439,7 @@ def edgar_form_d(queries: Any = None, query: Any = None, since: Any = None, unti
     headers = {"User-Agent": ua, "Accept": "application/json"}
     out: list[dict[str, Any]] = []
     seen: set[str] = set()
-    for q in qs[:6]:
+    for q in qs[:EDGAR_MAX_QUERIES]:
         _throttle("sec", EDGAR_DELAY_S)
         doc = request(EDGAR_FTS_URL, params={"q": q, "forms": "D", "dateRange": "custom",
                                              "startdt": start.isoformat(), "enddt": end.isoformat()},
@@ -394,4 +461,73 @@ def edgar_form_d(queries: Any = None, query: Any = None, since: Any = None, unti
                                                         headers={"User-Agent": ua, "Accept": "application/xml, text/xml, */*"})))
             except HTTPError:
                 pass  # amount stays None (missing, not invented)
+    return out
+
+
+@connector
+def edgar_form_d_search(queries: Any = None, since: Any = None, until: Any = None, per_query: int = 100,
+                        max_queries: int = EDGAR_SEARCH_MAX_QUERIES, **_: Any) -> list[dict[str, Any]]:
+    """Filing-first search: Form D filings between 'since' and 'until' (default: the last
+    30 days) whose text matches each query (for example '"roofing group" OR "roofing
+    partners"'). One call per query, paced like every SEC call, first page of results
+    only. Returns one record: {filings, queries: [{query, total, returned, error}],
+    since, until}. A query that fails is reported in 'queries' with its error; when every
+    query fails the connector raises, so the caller reports the source as down."""
+    ua = sec_user_agent()  # before any network call
+    qs = _queries(queries)
+    if not qs:
+        raise ConnectorUnavailable("no search phrase given")
+    end = _day(until) or datetime.now(timezone.utc).date()
+    start = _day(since) or end - timedelta(days=30)
+    headers = {"User-Agent": ua, "Accept": "application/json"}
+    cap = max(1, min(100, int(per_query)))
+    filings: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    log: list[dict[str, Any]] = []
+    last: Exception | None = None
+    for q in qs[:max(1, min(EDGAR_SEARCH_MAX_QUERIES, int(max_queries)))]:
+        _throttle("sec", EDGAR_DELAY_S)
+        try:
+            doc = request(EDGAR_FTS_URL, params={"q": q, "forms": "D", "dateRange": "custom",
+                                                 "startdt": start.isoformat(), "enddt": end.isoformat()},
+                          headers=headers, timeout=30, retries=1)
+        except HTTPError as e:
+            last = e
+            log.append({"query": q, "total": None, "returned": 0, "error": str(e)[:160]})
+            if len([x for x in log if x["error"]]) >= 2 and not filings:
+                break  # the service is down: stop asking
+            continue
+        recs = parse_edgar_hits(doc, q)[:cap]
+        log.append({"query": q, "total": edgar_total(doc), "returned": len(recs), "error": None})
+        for rec in recs:
+            key = rec["accession"] or f"{rec['entity']}|{rec['filed']}"
+            if key not in seen:
+                seen.add(key)
+                filings.append(rec)
+    if last is not None and all(x["error"] for x in log):
+        raise last
+    return [{"filings": filings, "queries": log, "since": start.isoformat(), "until": end.isoformat(),
+             "source": "edgar_form_d", "source_url": EDGAR_FTS_URL, "retrieved_at": _now()}]
+
+
+@connector
+def edgar_form_d_details(urls: Any = None, url: Any = None, limit: int = EDGAR_DETAIL_MAX, **_: Any) -> list[dict[str, Any]]:
+    """Read the public fields of each Form D's own XML (see parse_form_d_xml). Only
+    sec.gov archive links to a primary_doc.xml are fetched. A filing whose XML cannot be
+    read comes back with found=False and an error: missing, not invented."""
+    ua = sec_user_agent()  # before any network call
+    out: list[dict[str, Any]] = []
+    for u in _queries(urls, url)[:max(1, min(EDGAR_DETAIL_MAX, int(limit)))]:
+        if not re.fullmatch(r"https://www\.sec\.gov/Archives/edgar/data/\d+/\d+/[\w.%-]+\.xml", u):
+            out.append({"source_url": u, "found": False, "error": "not a Form D XML link on sec.gov"})
+            continue
+        _throttle("sec", EDGAR_DELAY_S)
+        try:
+            text = request(u, parse="text", timeout=30, retries=0,
+                           headers={"User-Agent": ua, "Accept": "application/xml, text/xml, */*"})
+        except HTTPError as e:
+            out.append({"source_url": u, "found": False, "error": str(e)[:160]})
+            continue
+        out.append({**parse_form_d_xml(text), "source_url": u, "found": True, "error": None,
+                    "source": "edgar_form_d", "retrieved_at": _now()})
     return out

@@ -5,8 +5,8 @@ notes in docs/Rollup_Radar_Reel_and_Proposal.md. Unlike methods 1-29 this module
 by hand: the filter and the score live in _rollup.py, the data sources in connectors/rollup.py.
 
 Steps: feed (load the day's new names) -> candidates (filter in code) -> evidence (RDAP,
-site, certificates, Form D: supplied or looked up) -> radar (score 1-10 in code, publish
-signals) -> shortlist (compact table) -> summary (optional LLM, words only).
+site, certificates, Form D: supplied or looked up) -> filings (filing-first Form D search,
+its own signals) -> radar (score 1-10 in code, publish signals) -> shortlist (compact table) -> summary (optional LLM, words only).
 """
 from __future__ import annotations
 
@@ -98,6 +98,10 @@ class PeRollupRadarTool(Tool):
                        required=False, default=25),
             InputField('min_score', type='int', description='Only publish signals at or above this score (1-10).',
                        required=False, default=1),
+            InputField('filing_first', description="Filing-first search: look for recent Form D filings by trade and platform words, not only for names from the domain feed. 'auto' runs it on live-feed runs when GETEM_CONTACT is set; 'on' always (online); 'off' never.",
+                       required=False, default='auto', choices=('auto', 'on', 'off')),
+            InputField('filing_days', type='int', description='Filing-first search window: Form D filings from this many days up to the feed date.',
+                       required=False, default=30),
         ),
         steps=(
             Step(
@@ -114,6 +118,11 @@ class PeRollupRadarTool(Tool):
                 kind='gather',
                 description='For each flagged name: RDAP registration, site status, certificates and Form D filings (yours, or looked up).',
                 source_hint='RDAP (rdap.verisign.com), SEC EDGAR full-text search (needs GETEM_CONTACT), Cert Spotter'),
+            Step(
+                'filings',
+                kind='gather',
+                description='Filing-first: recent Form D filings by filers whose name pairs a trade with a platform word, filtered and scored in code.',
+                source_hint='SEC EDGAR full-text search for Form D (needs GETEM_CONTACT)'),
             Step(
                 'radar',
                 kind='analyze',
@@ -367,7 +376,8 @@ class PeRollupRadarTool(Tool):
         for n, c in enumerate(cands):
             d = c["domain"]
             rec: dict[str, Any] = {"domain": d, "rdap": None, "rdap_note": "", "site": None, "site_note": "",
-                                   "cert": None, "cert_note": "", "form_d": [], "form_d_note": "", "pe_signals": []}
+                                   "cert": None, "cert_note": "", "form_d": [], "form_d_note": "", "form_d_later": [],
+                                   "pe_signals": []}
             # registration
             if d in rdap_in:
                 r = rdap_in[d][0]
@@ -390,34 +400,57 @@ class PeRollupRadarTool(Tool):
             # certificates (live only; optional)
             data, note = live("cert_transparency", n, domain=d)
             rec["cert"], rec["cert_note"] = (data[0] if data else None), note or ("" if data else "not checked (no answer)")
-            # Form D: supplied first, else EDGAR
+            # Form D: supplied first, else EDGAR. Matching is strict and says why (R.explain_match).
+            # Only filings dated on or before the feed date count for this day; later ones are
+            # kept apart in form_d_later with the day gap, so a replay is not contaminated.
             mine = []
             for f in filings_in:
                 dom = str(f.get("domain") or "").strip().lower()
-                how = "name" if dom == d and f.get("matched_on") not in ("name", "initials") else None
-                how = f.get("matched_on") if dom == d and f.get("matched_on") in ("name", "initials") else how
-                how = how or (R.match_entity(f.get("entity"), c) if not dom else None)
-                if how:
+                if dom and dom != d:
+                    continue
+                m = R.explain_match(f.get("entity"), c)
+                if dom == d:   # the user tied this filing to this name: believed, and labelled as theirs
+                    how = f.get("matched_on") if f.get("matched_on") in ("name", "initials") else "name"
+                    if m["matched_on"] != how:
+                        m = {"matched_on": how, "match_kind": "full_name" if how == "name" else "initials",
+                             "match_confidence": "supplied", "needs_corroboration": how == "initials",
+                             "match_reason": "you supplied this filing for this domain; getem did not match it itself"}
+                if m["matched_on"]:
                     mine.append({"entity": str(f.get("entity"))[:200], "filed": str(f.get("filed"))[:10],
                                  "amount": f.get("amount") if isinstance(f.get("amount"), (int, float)) and not isinstance(f.get("amount"), bool) else None,
-                                 "matched_on": how, "form": "D", "source": "input",
+                                 **m, "form": "D", "source": "input",
                                  "source_url": f.get("url") or None, "retrieved_at": _now()})
             if mine:
-                rec["form_d"] = mine
+                rec["form_d"], rec["form_d_later"] = R.split_as_of(mine, feed_day)
+                if not rec["form_d"]:
+                    rec["form_d_note"] = (f"no Form D on or before {feed_day}: the {len(rec['form_d_later'])} supplied "
+                                          "filing(s) were filed later and are listed apart")
             else:
                 queries = R.form_d_queries(c)
                 until = max(feed_day, datetime.now(timezone.utc).date()) if feed_day else None
                 data, note = live("edgar_form_d", n, queries=queries,
                                   since=(feed_day - timedelta(days=R.FORM_D_WINDOW_DAYS)).isoformat() if feed_day else None,
                                   until=until.isoformat() if until else None)
-                hits = []
+                hits, rejected = [], []
                 for h in data or []:
-                    how = R.match_entity(h.get("entity"), c)
-                    if how:
-                        hits.append({**h, "matched_on": how})
-                rec["form_d"] = hits
-                rec["form_d_note"] = note or ("no Form D in the last 12 months matched " + " or ".join(queries)
-                                              if data is not None else "not checked")
+                    m = R.explain_match(h.get("entity"), c)
+                    if m["matched_on"]:
+                        hits.append({**h, **m})
+                    else:
+                        rejected.append({"entity": h.get("entity"), "filed": h.get("filed"), "why_not": m["match_reason"]})
+                strong = [h for h in hits if h["match_kind"] == "full_name"]
+                for h in hits:   # an initials match is corroborated only by a fact in the public record
+                    if h["match_kind"] == "initials":
+                        same = next((x for x in strong if x.get("location") and x.get("location") == h.get("location")), None)
+                        h["match_corroboration"] = ([f"same city ({h['location']}) as the full-name filer '{same['entity']}'"]
+                                                    if same else [])
+                rec["form_d"], rec["form_d_later"] = R.split_as_of(hits, feed_day)
+                rec["form_d_rejected"] = rejected[:10]
+                later = (f"; {len(rec['form_d_later'])} matching filing(s) were filed after {feed_day} and are listed apart"
+                         if rec["form_d_later"] else "")
+                rec["form_d_note"] = note or ((f"no Form D in the 12 months to {feed_day or 'today'} matched "
+                                               + " or ".join(queries) + later) if data is not None and not rec["form_d"]
+                                              else "" if data is not None else "not checked")
             # PE / IB signals: only what the user supplied
             rec["pe_signals"] = [{"note": EMAIL_RE.sub("<email>", str(p.get("note") or ""))[:300],
                                   "source": "input", "source_url": p.get("source_url") or None, "retrieved_at": _now()}
@@ -434,6 +467,141 @@ class PeRollupRadarTool(Tool):
             out["status"] = "degraded"
             out["note"] = ("SOURCES DOWN, scores rest on less evidence: "
                            + "; ".join(f"{k} ({v})" for k, v in sorted(required_down.items())))
+        return out
+
+    @staticmethod
+    def _form_d_fields(filings: list[dict[str, Any]], later: list[dict[str, Any]]) -> dict[str, Any]:
+        """Form D fields of a domain signal, present only when a filing matched (absent means
+        none known). form_d_filed_on (shared contract) is the earliest matched filing, a
+        full-name match before an initials match. form_d_match says whether that filing was
+        on record by the feed date ('as_of') or only 'filed_later' (never scored for the day),
+        how it matched, and lists the later filings with their day gap."""
+        def first(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
+            rows = [f for f in rows if R.parse_day(f.get("filed"))]
+            return sorted(rows, key=lambda f: (f.get("matched_on") != "name", str(f.get("filed"))))[0] if rows else None
+        hit, timing = first(filings), "as_of"
+        if hit is None:
+            hit, timing = first(later), "filed_later"
+        if hit is None:
+            return {}
+        return {"form_d_filed_on": str(hit["filed"])[:10],
+                "form_d_match": {"timing": timing, "entity": hit.get("entity"),
+                                 "match_kind": hit.get("match_kind") or ("full_name" if hit.get("matched_on") == "name" else "initials"),
+                                 "match_confidence": hit.get("match_confidence"),
+                                 "needs_corroboration": bool(hit.get("needs_corroboration")),
+                                 "corroboration": list(hit.get("match_corroboration") or []),
+                                 "filed_later": [{"entity": f.get("entity"), "filed": f.get("filed"),
+                                                  "days_after": f.get("days_after"), "match_kind": f.get("match_kind")}
+                                                 for f in later[:5]]}}
+
+    # -- step 3b: filing-first ---------------------------------------------------------------------
+    def gather_filings(self, ctx: dict[str, Any]) -> dict[str, Any]:
+        """Search recent Form D filings by trade and platform words, filter the filers in
+        code, and publish the ones that read like a roll-up operating company as signals
+        of kind 'filing'. Only filings dated on or before the feed date become signals."""
+        from .. import formd as F
+        from ..core.env import getenv
+        feed = ctx.get("feed") or {}
+        feed_day = R.parse_day(feed.get("feed_date"))
+        mode = str(ctx.get("filing_first") or "auto")
+        try:
+            days = max(1, min(365, int(ctx.get("filing_days") or F.FILING_WINDOW_DAYS)))
+        except (TypeError, ValueError):
+            days = F.FILING_WINDOW_DAYS
+        out: dict[str, Any] = {"status": "ok", "ran": False, "mode": mode, "note": "", "since": None, "until": None,
+                               "queries": 0, "filings_found": 0, "rows": [], "signals": [], "excluded": [], "filed_later": [],
+                               "ignored_counts": {}, "search_log": [], "sources_down": {}}
+
+        def skip(why: str) -> dict[str, Any]:
+            out["note"] = f"Filing-first search not run: {why}"
+            return out
+
+        if mode == "off":
+            return skip("filing_first is 'off'.")
+        if self._offline():
+            return skip("offline.")
+        if mode == "auto" and feed.get("source") != "nrd_feed":
+            return skip("'auto' runs it only with the live feed; set filing_first to 'on' to run it for this input.")
+        if mode == "auto" and not getenv("GETEM_CONTACT"):
+            return skip('GETEM_CONTACT is not set (the SEC asks for a name and email). '
+                        'Set it, or set filing_first to "on" to have this reported as a missing source.')
+        until = feed_day or datetime.now(timezone.utc).date()
+        since = until - timedelta(days=days)
+        plan = F.filing_queries(ctx.get("trades"), ctx.get("suffixes"))
+        out.update(ran=True, since=since.isoformat(), until=until.isoformat(), queries=len(plan))
+        from ..connectors import run_connector
+
+        def down(name: str, e: Exception) -> None:
+            out["sources_down"].setdefault(name, f"{type(e).__name__}: {str(e)[:200]}")
+
+        def live(name: str, **params: Any) -> list[dict[str, Any]]:
+            return run_connector(name, params, {})[0]
+
+        try:
+            data = live("edgar_form_d_search", queries=[q["query"] for q in plan],
+                        since=since.isoformat(), until=until.isoformat())
+            found = data[0] if data else {"filings": [], "queries": []}
+        except Exception as e:  # not configured, or the SEC could not be reached: say so, do not crash
+            down("edgar_form_d_search", e)
+            out.update(status="degraded", note=f"SOURCE DOWN, filing-first search found nothing it can vouch for: "
+                                               f"edgar_form_d_search ({out['sources_down']['edgar_form_d_search']})")
+            return out
+        out["search_log"] = [{"query": str(q.get("query"))[:60] + ("..." if len(str(q.get("query"))) > 60 else ""),
+                              "total": q.get("total"), "returned": q.get("returned"), "error": q.get("error")}
+                             for q in found.get("queries") or []]
+        out["filings_found"] = len(found.get("filings") or [])
+        res = F.screen_filings(found.get("filings") or [], ctx.get("trades"), ctx.get("suffixes"), until)
+        out.update(excluded=res["excluded"][:40], filed_later=res["filed_later"][:40], ignored_counts=res["ignored_counts"])
+        kept = sorted(res["kept"], key=lambda r: (str(r.get("first_filed")), str(r.get("entity"))))[:F.FILING_SIGNAL_LIMIT]
+        # the filing's own XML: amount, state, industry group, related persons as filed
+        urls = [r["source_url"] for r in kept if str(r.get("source_url") or "").endswith(".xml")][:F.FILING_DETAIL_LIMIT]
+        details: dict[str, dict[str, Any]] = {}
+        if urls:
+            try:
+                data = live("edgar_form_d_details", urls=urls)
+                details = {d.get("source_url"): d for d in data or []}
+            except Exception as e:
+                down("edgar_form_d_details", e)
+        rows = []
+        for r in kept:
+            why = F.apply_details(r, details.get(r.get("source_url")))
+            if why:
+                out["excluded"].append({"entity": r.get("entity"), "filed": r.get("filed"), "form": r.get("form"),
+                                        "trade": r.get("trade"), "source_url": r.get("source_url"), "why_excluded": why})
+            else:
+                rows.append(r)
+        # best effort, offline: is the same name in the feed days kept on disk?
+        domains, arch = F.find_domains({F.filing_key(r): r["words"] for r in rows}, until)
+        for r in rows:
+            r["domain_match"] = domains.get(F.filing_key(r))
+            r["domain_note"] = (arch["note"] or f"no matching new .com in the {arch['days_searched']} kept feed day(s) "
+                                                f"({arch['first_day']} to {arch['last_day']})")
+        out["domain_search"] = arch
+        out["signals"] = sorted((F.filing_signal(r, until.isoformat()) for r in rows), key=lambda s: (-s["score"], s["key"]))
+        # compact table for the report (the signals themselves carry the full evidence)
+        out["rows"] = [{"entity": g["entity"], "trade": g["trade"], "filed": g["filed"],
+                        "amount": R._money(g["amount"]) if g["amount"] is not None else None, "state": g["state"],
+                        "domain": g["domain"], "score": g["score"],
+                        "why": "; ".join(f"{x['factor']} {x['points']:+d}" for x in g["reasons"] if x["points"])}
+                       for g in out["signals"]]
+        failed = [q for q in found.get("queries") or [] if q.get("error")]
+        cut = [q for q in found.get("queries") or [] if isinstance(q.get("total"), int) and q["total"] > (q.get("returned") or 0)]
+        unread = [u for u in urls if not (details.get(u) or {}).get("found")]
+        notes = []
+        if failed:
+            out["sources_down"].setdefault("edgar_form_d_search", f"{len(failed)} of {len(found.get('queries') or [])} queries failed: {failed[0]['error']}")
+        if unread and "edgar_form_d_details" not in out["sources_down"]:
+            out["sources_down"]["edgar_form_d_details"] = f"{len(unread)} of {len(urls)} filings' XML could not be read"
+        if out["sources_down"]:
+            out["status"] = "degraded"
+            notes.append("SOURCES DOWN, the filing list is incomplete: "
+                         + "; ".join(f"{k} ({v})" for k, v in sorted(out["sources_down"].items())))
+        if cut:
+            notes.append(f"{len(cut)} query(ies) matched more filings than one page returns; only the first page was read.")
+        notes.append(f"Searched Form D filings from {since} to {until} with {len(plan)} queries: {out['filings_found']} found, "
+                     f"{len(out['signals'])} kept, {len(out['excluded'])} excluded with a reason, "
+                     f"{sum(res['ignored_counts'].values())} without a trade and platform word in the name.")
+        out["note"] = " ".join(notes)
         return out
 
     # -- step 4: score and publish -----------------------------------------------------------------
@@ -473,7 +641,16 @@ class PeRollupRadarTool(Tool):
             for f in filings[:5]:
                 evidence.append({"source": f.get("source"), "source_url": f.get("source_url"),
                                  "retrieved_at": f.get("retrieved_at"), "fact": "form_d",
-                                 "data": {k: f.get(k) for k in ("entity", "form", "filed", "amount", "amount_sold", "matched_on", "query")}})
+                                 "data": {k: f.get(k) for k in ("entity", "form", "filed", "amount", "amount_sold", "matched_on", "query")}
+                                 | {k: f[k] for k in ("match_kind", "match_confidence", "match_reason", "needs_corroboration",
+                                                      "match_corroboration", "cik", "accession", "location") if f.get(k) is not None}})
+            later = enr.get("form_d_later") or []
+            for f in later[:5]:   # filed after the feed date: reported, never scored for this day
+                evidence.append({"source": f.get("source"), "source_url": f.get("source_url"),
+                                 "retrieved_at": f.get("retrieved_at"), "fact": "form_d_filed_later",
+                                 "data": {k: f.get(k) for k in ("entity", "form", "filed", "amount", "days_after", "matched_on",
+                                                                "match_kind", "match_confidence", "match_reason",
+                                                                "cik", "accession")}})
             for p in enr.get("pe_signals") or []:
                 evidence.append({"source": "input", "source_url": p.get("source_url"), "retrieved_at": p.get("retrieved_at"),
                                  "fact": "pe_ib_signal", "data": {"note": p.get("note")}})
@@ -489,6 +666,7 @@ class PeRollupRadarTool(Tool):
                            "none found" if str(enr.get("form_d_note") or "").startswith("no Form D") else "not checked"),
                 "pe_signals": len(enr.get("pe_signals") or []),
                 "kind": "domain", "first_seen": feed_date, "last_seen": feed_date,
+                **self._form_d_fields(filings, later),
                 "reasons": reasons, "evidence": evidence,
             })
         signals.sort(key=lambda s: (-s["score"], s["key"]))

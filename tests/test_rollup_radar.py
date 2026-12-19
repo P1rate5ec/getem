@@ -399,7 +399,7 @@ def test_example_runs_offline_and_publishes_contract_signals():
     res = run_offline(example(), llm)
     assert res.status == "ok", [(s.name, s.status, s.note) for s in res.steps]
     st = steps(res)
-    assert [s.name for s in res.steps] == ["feed", "candidates", "evidence", "radar", "shortlist", "summary"]
+    assert [s.name for s in res.steps] == ["feed", "candidates", "evidence", "filings", "radar", "shortlist", "summary"]
     assert st["feed"].output["source"] == "fixture" and st["feed"].output["total"] == 198
     radar = st["radar"].output
     assert radar["feed_date"] == "2026-12-17" and radar["flagged"] == 1 and radar["scanned"] > 190
