@@ -102,6 +102,21 @@ def _day(v: Any) -> date | None:
         return None
 
 
+def _list(v: Any) -> list[Any]:
+    """A JSON value that should be an array: itself when it is one, else empty (an answer
+    of the wrong shape reads as 'not stated', never as a crash)."""
+    return v if isinstance(v, list) else []
+
+
+def _date_text(v: Any) -> str | None:
+    """'YYYY-MM-DD' when v is a string that starts with a real date, else None: a value the
+    answer does not hold is never made up from a number, a word or a broken date."""
+    if not isinstance(v, str):
+        return None
+    d = _day(v)
+    return d.isoformat() if d and v.startswith(d.isoformat()) else None
+
+
 # -- nrd_feed ----------------------------------------------------------------------------
 
 def nrd_url(day: str) -> str:
@@ -120,8 +135,8 @@ def parse_nrd_text(text: str, limit: int = NRD_MAX_DOMAINS) -> list[str]:
     """One domain per line -> lower-case names, in order, without blanks or duplicates."""
     out: dict[str, None] = {}
     for line in text.splitlines():
-        d = line.strip().lower().rstrip(".")
-        if d and not d.startswith("#") and "." in d and " " not in d and len(d) <= 253:
+        d = line.strip().lstrip("\ufeff").lower().rstrip(".")   # a byte-order mark is not part of a name
+        if d and not d.startswith("#") and "." in d and " " not in d and len(d) <= 253 and d.isprintable():
             out.setdefault(d, None)
             if len(out) >= limit:
                 break
@@ -136,7 +151,7 @@ def parse_nrd_zip(raw: bytes) -> list[str]:
         raise ConnectorUnavailable(f"feed download is {len(raw)} bytes, over the {NRD_MAX_ZIP_BYTES}-byte cap")
     try:
         zf = zipfile.ZipFile(io.BytesIO(raw))
-    except zipfile.BadZipFile as e:
+    except (zipfile.BadZipFile, zipfile.LargeZipFile, ValueError, EOFError, OSError) as e:
         raise ConnectorUnavailable("the feed did not return a zip file (the list for that date may not "
                                    "be published yet, or is no longer on the free page)") from e
     with zf:
@@ -149,7 +164,7 @@ def parse_nrd_zip(raw: bytes) -> list[str]:
         try:
             with zf.open(info) as fh:
                 data = fh.read(NRD_MAX_TEXT_BYTES + 1)
-        except (zipfile.BadZipFile, RuntimeError, NotImplementedError, OSError) as e:
+        except (zipfile.BadZipFile, RuntimeError, NotImplementedError, OSError, EOFError, ValueError, zlib.error) as e:
             raise ConnectorUnavailable(f"could not unpack the feed zip: {type(e).__name__}") from e
     if len(data) > NRD_MAX_TEXT_BYTES:
         raise ConnectorUnavailable("feed text unpacks past the size cap; refused")
@@ -427,29 +442,29 @@ def parse_rdap(doc: Any, domain: str, url: str | None = None) -> dict[str, Any]:
     registrant, admin, tech and abuse contacts are never read or stored."""
     doc = doc if isinstance(doc, dict) else {}
     events = {str(e.get("eventAction") or "").lower(): e.get("eventDate")
-              for e in doc.get("events") or [] if isinstance(e, dict)}
+              for e in _list(doc.get("events")) if isinstance(e, dict)}
     registrar = iana = None
-    for ent in doc.get("entities") or []:
-        if not isinstance(ent, dict) or "registrar" not in (ent.get("roles") or []):
+    for ent in _list(doc.get("entities")):
+        if not isinstance(ent, dict) or "registrar" not in _list(ent.get("roles")):
             continue
         card = ent.get("vcardArray")
         for item in (card[1] if isinstance(card, list) and len(card) > 1 and isinstance(card[1], list) else []):
             if isinstance(item, list) and len(item) >= 4 and item[0] == "fn" and isinstance(item[3], str):
                 registrar = item[3].strip() or None
-        for pid in ent.get("publicIds") or []:
+        for pid in _list(ent.get("publicIds")):
             if isinstance(pid, dict) and "iana" in str(pid.get("type") or "").lower():
                 iana = str(pid.get("identifier") or "") or None
         break
     reg = events.get("registration")
     return {
         "domain": domain, "found": True,
-        "registered": str(reg)[:10] if reg else None, "registered_at": reg or None,
-        "expires": str(events["expiration"])[:10] if events.get("expiration") else None,
-        "last_changed": str(events["last changed"])[:10] if events.get("last changed") else None,
+        "registered": _date_text(reg), "registered_at": reg if _date_text(reg) else None,
+        "expires": _date_text(events.get("expiration")),
+        "last_changed": _date_text(events.get("last changed")),
         "registrar": registrar, "registrar_iana_id": iana,
-        "statuses": [str(s) for s in doc.get("status") or [] if isinstance(s, str)],
-        "nameservers": sorted({str(n.get("ldhName") or "").lower() for n in doc.get("nameservers") or []
-                               if isinstance(n, dict) and n.get("ldhName")}),
+        "statuses": [str(s) for s in _list(doc.get("status")) if isinstance(s, str)],
+        "nameservers": sorted({n["ldhName"].lower() for n in _list(doc.get("nameservers"))
+                               if isinstance(n, dict) and isinstance(n.get("ldhName"), str) and n["ldhName"]}),
         "source": "rdap_lookup", "source_url": url or RDAP_URL.format(domain=domain), "retrieved_at": _now(),
     }
 
@@ -482,7 +497,10 @@ def rdap_lookup(domain: Any = None, domains: Any = None, limit: int = 25, **_: A
 def looks_parked(snippet: Any, final_url: Any = None) -> bool:
     """Heuristic: parking / for-sale page markers in the first bytes, or a parking host."""
     text = str(snippet or "").lower()
-    host = (urllib.parse.urlsplit(str(final_url or "")).hostname or "").lower()
+    try:
+        host = (urllib.parse.urlsplit(str(final_url or "")).hostname or "").lower()
+    except ValueError:      # e.g. a broken IPv6 literal in a redirect target
+        host = ""
     if any(host == h or host.endswith("." + h) for h in PARKED_HOSTS):
         return True
     return any(m in text for m in PARKED_MARKERS)
@@ -524,7 +542,7 @@ def site_status(domain: Any = None, domains: Any = None, limit: int = 25, **_: A
 
 def parse_issuances(doc: Any, domain: str, url: str | None = None) -> dict[str, Any]:
     rows = [r for r in doc if isinstance(r, dict)] if isinstance(doc, list) else []
-    starts = sorted(str(r["not_before"])[:10] for r in rows if r.get("not_before"))
+    starts = sorted(d for d in (_date_text(r.get("not_before")) for r in rows) if d)
     return {"domain": domain, "certificates": len(rows), "first_issued": starts[0] if starts else None,
             "latest_issued": starts[-1] if starts else None, "source": "cert_transparency",
             "source_url": url, "retrieved_at": _now()}
@@ -565,35 +583,39 @@ def sec_user_agent() -> str:
 
 def edgar_total(doc: Any) -> int | None:
     """How many filings the search matched in all (one answer holds the first page only)."""
-    total = ((doc or {}).get("hits") or {}).get("total") if isinstance(doc, dict) else None
+    hits = doc.get("hits") if isinstance(doc, dict) else None
+    total = hits.get("total") if isinstance(hits, dict) else None
     v = total.get("value") if isinstance(total, dict) else total
     return v if isinstance(v, int) and not isinstance(v, bool) else None
 
 
 def parse_edgar_hits(doc: Any, query: str = "") -> list[dict[str, Any]]:
     """EDGAR full-text search answer -> Form D filings (D and D/A only)."""
-    hits = ((doc or {}).get("hits") or {}).get("hits") if isinstance(doc, dict) else None
+    hits = doc.get("hits") if isinstance(doc, dict) else None
+    hits = hits.get("hits") if isinstance(hits, dict) else None
     out = []
-    for h in hits or []:
+    for h in _list(hits):
         src = h.get("_source") if isinstance(h, dict) else None
         if not isinstance(src, dict):
             continue
         form = str(src.get("form") or src.get("file_type") or "")
         if form not in ("D", "D/A"):
             continue
-        names = [n for n in src.get("display_names") or [] if isinstance(n, str)]
+        names = [n[:400] for n in _list(src.get("display_names")) if isinstance(n, str)]   # capped: no regex on megabytes
         entity = re.sub(r"\s*\(CIK \d+\)\s*$", "", names[0]).strip() if names else None
         entity = re.sub(r"\s{2,}", " ", entity) if entity else None
-        ciks = [c for c in src.get("ciks") or [] if isinstance(c, str)]
-        adsh = str(src.get("adsh") or str(h.get("_id") or "").split(":")[0])
+        ciks = [c for c in _list(src.get("ciks")) if isinstance(c, str)]
+        adsh = src.get("adsh") if isinstance(src.get("adsh"), str) else str(h.get("_id") or "").split(":")[0]
         fname = str(h.get("_id") or "").split(":")[1] if ":" in str(h.get("_id") or "") else ""
         url = None
         if ciks and ciks[0].isdigit() and re.fullmatch(r"[\d-]+", adsh or "x") and adsh:
             url = EDGAR_ARCHIVE_URL.format(cik=int(ciks[0]), folder=adsh.replace("-", ""),
                                            file=urllib.parse.quote(fname) if fname else adsh + "-index.htm")
-        out.append({"entity": entity, "cik": ciks[0] if ciks else None, "form": form,
-                    "filed": src.get("file_date") or None, "accession": adsh or None,
-                    "location": (src.get("biz_locations") or [None])[0], "inc_state": (src.get("inc_states") or [None])[0],
+        first = {k: next(iter(_list(src.get(k))), None) for k in ("biz_locations", "inc_states")}
+        out.append({"entity": entity or None, "cik": ciks[0] if ciks else None, "form": form,
+                    "filed": _date_text(src.get("file_date")), "accession": adsh or None,
+                    "location": first["biz_locations"] if isinstance(first["biz_locations"], str) else None,
+                    "inc_state": first["inc_states"] if isinstance(first["inc_states"], str) else None,
                     "amount": None, "amount_sold": None, "query": query,
                     "source": "edgar_form_d", "source_url": url, "retrieved_at": _now()})
     return out
@@ -602,17 +624,38 @@ def parse_edgar_hits(doc: Any, query: str = "") -> list[dict[str, Any]]:
 def parse_form_d_amounts(xml_text: Any) -> dict[str, Any]:
     """Offering amounts from a Form D primary_doc.xml. 'Indefinite' or absent -> None."""
     def num(tag: str) -> int | None:
-        m = re.search(rf"<{tag}>\s*(\d+)\s*</{tag}>", str(xml_text or ""))
+        m = re.search(rf"<{tag}>\s*([0-9]+)\s*</{tag}>", str(xml_text or ""))
         return int(m.group(1)) if m else None
     return {"amount": num("totalOfferingAmount"), "amount_sold": num("totalAmountSold")}
 
 
 def _xml_text(block: str, tag: str, cap: int = 120) -> str | None:
-    m = re.search(rf"<{tag}>\s*([^<]*?)\s*</{tag}>", block)
+    # [^<]* then the closing tag, and nothing that can match the same spaces twice: linear
+    # time on any input (a lazy group between two \s* took minutes on a run of spaces)
+    m = re.search(rf"<{tag}>([^<]*)</{tag}>", block)
     if not m:
         return None
-    v = re.sub(r"[\x00-\x1f\x7f]+", " ", html.unescape(m.group(1))).strip()
-    return v[:cap] or None
+    v = re.sub(r"[\x00-\x1f\x7f]+", " ", html.unescape(m.group(1).strip())).strip()
+    return v[:cap].rstrip() or None
+
+
+def _xml_blocks(text: str, tag: str, limit: int | None = None) -> list[str]:
+    """The inside of each <tag>...</tag>, in order (like re.findall of '<tag>(.*?)</tag>'
+    with DOTALL), found with plain string search: linear time, so a document with
+    thousands of unclosed tags cannot stall the parser."""
+    out, start, end, pos = [], f"<{tag}>", f"</{tag}>", 0
+    while limit is None or len(out) < limit:
+        i = text.find(start, pos)
+        j = text.find(end, i + len(start)) if i >= 0 else -1
+        if j < 0:
+            break
+        out.append(text[i + len(start):j])
+        pos = j + len(end)
+    return out
+
+
+def _xml_block(text: str, tag: str) -> str:
+    return next(iter(_xml_blocks(text, tag, 1)), "")
 
 
 def parse_form_d_xml(xml_text: Any) -> dict[str, Any]:
@@ -624,21 +667,21 @@ def parse_form_d_xml(xml_text: Any) -> dict[str, Any]:
     capped in size. Street addresses and phone numbers in the filing are never read.
     Anything absent is None (or an empty list): missing, not invented."""
     x = str(xml_text or "")[:FORM_D_XML_MAX_CHARS]
-    issuer = (re.search(r"<primaryIssuer>(.*?)</primaryIssuer>", x, re.S) or [None, ""])[1]
-    addr = (re.search(r"<issuerAddress>(.*?)</issuerAddress>", issuer, re.S) or [None, ""])[1]
-    year = (re.search(r"<yearOfInc>(.*?)</yearOfInc>", issuer, re.S) or [None, ""])[1]
+    issuer = _xml_block(x, "primaryIssuer")
+    addr = _xml_block(issuer, "issuerAddress")
+    year = _xml_block(issuer, "yearOfInc")
     y = _xml_text(year, "value")
     amend = _xml_text(x, "isAmendment")
-    first = _day(_xml_text((re.search(r"<dateOfFirstSale>(.*?)</dateOfFirstSale>", x, re.S) or [None, ""])[1], "value"))
+    first = _day(_xml_text(_xml_block(x, "dateOfFirstSale"), "value") or "")
     persons: list[dict[str, Any]] = []
-    for block in re.findall(r"<relatedPersonInfo>(.*?)</relatedPersonInfo>", x, re.S):
-        nm = (re.search(r"<relatedPersonName>(.*?)</relatedPersonName>", block, re.S) or [None, ""])[1]
+    for block in _xml_blocks(x, "relatedPersonInfo"):
+        nm = _xml_block(block, "relatedPersonName")
         parts = [_xml_text(nm, t, 60) for t in ("firstName", "middleName", "lastName")]
         name = " ".join(p for p in parts if p and p not in ("-", "N/A", "n/a"))
         if not name:
             continue
         roles = [re.sub(r"\s+", " ", html.unescape(r)).strip()[:40]
-                 for r in re.findall(r"<relationship>\s*([^<]*?)\s*</relationship>", block)]
+                 for r in re.findall(r"<relationship>([^<]*)</relationship>", block)]
         persons.append({"name": name[:120], "relationships": [r for r in roles if r]})
         if len(persons) >= FORM_D_MAX_PERSONS:
             break
@@ -647,7 +690,7 @@ def parse_form_d_xml(xml_text: Any) -> dict[str, Any]:
             "state": _xml_text(addr, "stateOrCountry", 20),
             "jurisdiction": _xml_text(issuer, "jurisdictionOfInc", 60),
             "entity_type": _xml_text(issuer, "entityType", 60),
-            "year_of_inc": int(y) if y and y.isdigit() and len(y) == 4 else None,
+            "year_of_inc": int(y) if y and re.fullmatch(r"[0-9]{4}", y) else None,   # not str.isdigit: '²²²²' is a digit
             "industry_group": _xml_text(x, "industryGroupType", 80),
             "fund_type": _xml_text(x, "investmentFundType", 80),
             "is_amendment": {"true": True, "false": False}.get(str(amend).lower()) if amend else None,

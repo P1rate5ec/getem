@@ -23,13 +23,14 @@ from __future__ import annotations
 import gzip
 import json
 import re
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from .connectors import ConnectorUnavailable
 from .connectors import rollup
-from .core.env import flag, getenv
+from .core.env import flag, getenv, make_private_dir, make_private_file
 from .methods import _rollup as R
 
 RADAR = "pe-rollup-radar"
@@ -308,8 +309,41 @@ def due_days(lookback: Any = None) -> tuple[list[str], list[str]]:
     return sorted(due), lost
 
 
+@contextmanager
+def job_lock() -> Iterator[None]:
+    """One daily job at a time per GETEM_HOME (a cron run overlapping an '--every' loop, or
+    two started at once). The second waits for the first, then finds the days already kept,
+    so a day is never downloaded twice. flock is dropped by the OS when a process dies, so a
+    killed job never leaves a stale lock. Where flock is missing, or the folder cannot be
+    written (the job then fails and says why), it is a no-op."""
+    fh = None
+    try:
+        import fcntl
+        path = rollup.feed_archive_dir() / ".job.lock"
+        make_private_dir(path.parent)
+        make_private_file(path)
+        fh = open(path, "a+")
+        fcntl.flock(fh, fcntl.LOCK_EX)
+    except (ImportError, OSError):
+        if fh is not None:
+            fh.close()
+            fh = None
+    try:
+        yield
+    finally:
+        if fh is not None:
+            fh.close()   # closing drops the lock
+
+
 def daily(slug: str, data: dict[str, Any], *, lookback: Any = None, notes: list[str] | None = None,
           **run_kwargs: Any) -> dict[str, Any]:
+    """One daily job (see _daily), never two at once for one GETEM_HOME (see job_lock)."""
+    with job_lock():
+        return _daily(slug, data, lookback=lookback, notes=notes, **run_kwargs)
+
+
+def _daily(slug: str, data: dict[str, Any], *, lookback: Any = None, notes: list[str] | None = None,
+           **run_kwargs: Any) -> dict[str, Any]:
     """One daily job: catch up on missed feed days (oldest first, one download per day with a
     pause between downloads), scan each as its own stored run, update the ledger. The
     envelope's data is the latest day's run record plus a 'catch_up' summary. The job is

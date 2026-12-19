@@ -1,0 +1,54 @@
+{
+  "_note": "Hand-written in the shape of an SEC EDGAR full-text search answer (efts.sec.gov/LATEST/search-index?q=...&forms=D). Not a capture of a live response: entity names, CIKs and accession numbers are made up. The 10-K hit must be skipped by a Form D parser.",
+  "took": 41,
+  "timed_out": false,
+  "_shards": {"total": 50, "successful": 50, "skipped": 0, "failed": 0},
+  "hits": {
+    "total": {"value": 3, "relation": "eq"},
+    "max_score": 11.27,
+    "hits": [
+      {
+        "_index": "edgar_file", "_type": "_doc", "_id": "0009000001-26-000001:primary_doc.xml", "_score": 11.27,
+        "_source": {
+          "ciks": ["0009000001"], "period_ending": null, "root_forms": ["D"], "file_num": ["021-500001"],
+          "display_names": ["Northstar Roofing Group LLC  (CIK 0009000001)"], "xsl": "xslFormDX01", "sequence": 1,
+          "file_date": "2026-11-20", "biz_states": ["CO"], "sics": [], "form": "D", "adsh": "0009000001-26-000001",
+          "film_num": ["261100001"], "biz_locations": ["Denver, CO"], "file_type": "D", "file_description": null,
+          "inc_states": ["DE"], "items": ["06b", "3C", "3C.1"]
+        }
+      },
+      {
+        "_index": "edgar_file", "_type": "_doc", "_id": "0009000001-26-000002:primary_doc.xml", "_score": 9.8,
+        "_source": {
+          "ciks": ["0009000001"], "period_ending": null, "root_forms": ["D"], "file_num": ["021-500001"],
+          "display_names": ["Northstar Roofing Group LLC  (CIK 0009000001)"], "xsl": "xslFormDX01", "sequence": 1,
+          "file_date": "2026-12-04", "biz_states": ["CO"], "sics": [], "form": "D/A", "adsh": "0009000001-26-000002",
+          "film_num": ["261200002"], "biz_locations": ["Denver, CO"], "file_type": "D/A", "file_description": null,
+          "inc_states": ["DE"], "items": ["06b"]
+        }
+      },
+      {
+        "_index": "edgar_file", "_type": "_doc", "_id": "0009000003-26-000010:nrg-20260930.htm", "_score": 3.1,
+        "_source": {
+          "ciks": ["0009000003"], "period_ending": "2026-09-30", "root_forms": ["10-K"], "file_num": ["001-90003"],
+          "display_names": ["Northstar Resources Group Inc  (NRG)  (CIK 0009000003)"], "xsl": null, "sequence": 1,
+          "file_date": "2026-11-25", "biz_states": ["TX"], "sics": ["1311"], "form": "10-K", "adsh": "0009000003-26-000010",
+          "film_num": ["261100010"], "biz_locations": ["Houston, TX"], "file_type": "10-K",
+          "file_description": "ANNUAL REPORT", "inc_states": ["NV"], "items": []
+        }
+      }
+    ]
+  },
+  "aggregations": {
+    "entity_filter": {"doc_count_error_upper_bound": 0, "sum_other_doc_count": 0, "buckets": [
+      {"key": "Northstar Roofing Group LLC  (CIK 0009000001)", "doc_count": 2},
+      {"key": "Northstar Resources Group Inc  (NRG)  (CIK 0009000003)", "doc_count": 1}]},
+    "sic_filter": {"doc_count_error_upper_bound": 0, "sum_other_doc_count": 0, "buckets": [{"key": "1311", "doc_count": 1}]},
+    "biz_states_filter": {"doc_count_error_upper_bound": 0, "sum_other_doc_count": 0, "buckets": [
+      {"key": "CO", "doc_count": 2}, {"key": "TX", "doc_count": 1}]},
+    "form_filter": {"doc_count_error_upper_bound": 0, "sum_other_doc_count": 0, "buckets": [
+      {"key": "D", "doc_count": 1}, {"key": "D/A", "doc_count": 1}, {"key": "10-K", "doc_count": 1}]}
+  },
+  "query": {"from": 0, "size": 100, "query": {"bool": {"must": [{"match_phrase": {"doc_text": "Northstar Roofing Group"}}],
+            "filter": [{"terms": {"root_forms": ["D"]}}, {"range": {"file_date": {"gte": "2025-11-01", "lte": "2026-12-15"}}}]}}}
+}
