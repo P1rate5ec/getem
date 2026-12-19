@@ -355,6 +355,8 @@ exits 5 (partial): its example has no `videos` sample, so that step is marked mi
 
 Use a scratch data folder for experiments: `GETEM_HOME=/tmp/getem-try getem ...`.
 
+The recorded gate run is in [docs/BUILD_REPORT.md](docs/BUILD_REPORT.md).
+
 ## Limitations
 
 - **The live sources were not reachable from the build sandbox.** WhoisDS, RDAP, SEC
