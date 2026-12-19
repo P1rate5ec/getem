@@ -77,10 +77,38 @@ worker; lead to check the wording).
 
 ### Final gate output
 
-<!-- LEAD: paste the final gate run here (scripts/verify_gate.sh from a clean clone, plus pytest -q). -->
+Run from a clean clone at 437b797 with `scripts/verify_gate.sh` (offline, no API keys):
 
 ```text
-(placeholder: the lead fills in the final gate output after merging all branches)
+getem verification gate: /home/user/getem @ 437b797 -> <tmp>
+PASS  clean clone                                    (437b797)
+PASS  python3 -m venv .venv                          (exit 0)
+PASS  pip install -e ".[dev]"                        
+PASS  getem is the venv's own command                (<tmp>/clone/.venv/bin/getem)
+PASS  pytest -q                                      (1264 passed, 2 skipped in 62.38s (0:01:02))
+PASS  getem doctor                                   (exit 0)
+PASS  getem list                                     (30 methods, pe-rollup-radar among them)
+PASS  getem example pe-rollup-radar > rr.json        (valid JSON)
+PASS  getem run pe-rollup-radar --offline (mock)     (exit 0)
+PASS  getem watch pe-rollup-radar --offline          (exit 0)
+PASS  getem history pe-rollup-radar                  (runs stored)
+PASS  every method runs (exit 0, 3 or 5)             (30 methods)
+PASS  getem serve --port 34191                       (pid 22849)
+PASS  UI loads: GET /                                (HTTP 401: the log-in page, as designed)
+PASS  GET /api/health without a token                (HTTP 200)
+PASS  GET /api/methods without a token is refused    (HTTP 401)
+PASS  GET /api/methods with the bearer token         (30 methods)
+PASS  server stopped                                 (pid 22849)
+PASS  getem mcp: initialize + tools/list             (11 tools)
+PASS  secret scan                                    (nothing found)
+PASS  getem recheck pe-rollup-radar --offline        (exit 5)
+PASS  getem watch pe-rollup-radar --gaps             (exit 0)
+PASS  getem watch pe-rollup-radar --gaps --json      (exit 0, valid ledger JSON)
+PASS  replay of the bundled sample day               (exit 0, dated 2026-12-17)
+PASS  python3 scripts/rollup_eval.py                 (exit 0)
+----
+GATE PASSED: 25 items
+exit 0
 ```
 
 ## First build (history)
