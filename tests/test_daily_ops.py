@@ -13,7 +13,7 @@ import json
 import os
 import threading
 import zipfile
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
@@ -27,7 +27,11 @@ from getem.core.env import home
 from getem.store import Store, iso_week
 
 RADAR = "pe-rollup-radar"
-TODAY = datetime.now(timezone.utc).date()
+# A fixed past day, not the wall clock: it is never "in the future" for the feed connector
+# (which compares with the real date) nor for the store (conftest pins its clock to
+# 2027-06-30), so these tests give the same answer in any year. The feed fixture pins
+# radar_ops' clock to it.
+TODAY = date(2026, 12, 15)
 
 
 def D(back):
@@ -82,9 +86,11 @@ class Feed:
 
 
 @pytest.fixture
-def feed(monkeypatch):
+def feed(monkeypatch, allow_local):
     f = Feed()
+    allow_local(f.srv.server_address[1], hosts=("127.0.0.1",))  # getem refuses loopback unless this exact port is named
     monkeypatch.setenv("GETEM_NRD_URL", f.url)
+    monkeypatch.setattr(radar_ops, "_today", lambda: TODAY)
     pauses = []
     monkeypatch.setattr(rollup, "_sleep", pauses.append)
     f.pauses = pauses

@@ -358,12 +358,14 @@ def scoreboard(method: str | None = "pe-rollup-radar") -> dict[str, Any]:
         except UnknownToolError as e:
             return _usage(str(e.args[0]))
     rows = _store().outcome_rows(method or None)
-    groups: dict[tuple[Any, Any], list[dict[str, Any]]] = {}
+    # grouped by origin too: domain and filing-first signals are scored by different tables,
+    # so their hit rates are never pooled, even if two version strings ever matched
+    groups: dict[tuple[Any, Any, Any], list[dict[str, Any]]] = {}
     for r in rows:
-        groups.setdefault((r["score_version"], r["filter_version"]), []).append(r)
+        groups.setdefault((r["score_version"], r["filter_version"], r.get("origin")), []).append(r)
     data = {"method": method or None, "min_decided": SCOREBOARD_MIN_DECIDED, **_tally(rows),
-            "by_version": [{"score_version": sv, "filter_version": fv, **_tally(g)}
-                           for (sv, fv), g in sorted(groups.items(), key=lambda kv: (str(kv[0][0] or ""), str(kv[0][1] or "")))]}
+            "by_version": [{"score_version": sv, "filter_version": fv, "origin": og, **_tally(g)}
+                           for (sv, fv, og), g in sorted(groups.items(), key=lambda kv: tuple(str(x or "") for x in kv[0]))]}
     warnings = []
     if data["sample_too_small"]:
         warnings.append(f"only {data['decided']} decided signal(s): no hit rate is shown below {SCOREBOARD_MIN_DECIDED}")

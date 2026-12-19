@@ -766,8 +766,13 @@ def split_as_of(filings: list[dict[str, Any]], as_of: date | None) -> tuple[list
     return then, later
 
 
-def _reason(factor: str, points: int, detail: str) -> dict[str, Any]:
-    return {"factor": factor, "points": points, "detail": detail}
+def _reason(factor: str, points: int, detail: str, checked: bool) -> dict[str, Any]:
+    """One scoring reason. 'checked' says whether the source was actually consulted and
+    gave an answer that can stand for this factor (True), or could not be looked at /
+    gave nothing usable (False: offline, over the limit, source down, nothing supplied).
+    The store keeps an earlier checked reason over a later unchecked one, so a replay or
+    re-run without evidence never wipes richer evidence or lowers a score."""
+    return {"factor": factor, "points": points, "detail": detail, "checked": bool(checked)}
 
 
 def _money(n: Any) -> str:
@@ -803,69 +808,69 @@ def score_candidate(cand: dict[str, Any], enr: dict[str, Any], feed_date: str | 
     form_d (list) and pe_signals (list), each with a '<name>_note' saying why it is absent.
     Not checked = 0 points; checked and speaking against a roll-up = points off."""
     day = parse_day(feed_date)
-    reasons = [_reason("trade_suffix_match", BASE_POINTS, f"base: {cand.get('reason') or 'trade + suffix match'}")]
+    reasons = [_reason("trade_suffix_match", BASE_POINTS, f"base: {cand.get('reason') or 'trade + suffix match'}", True)]
     shape_pts, shape_txt = _shape_of(cand)
-    reasons.append(_reason("name_shape", shape_pts, shape_txt))
+    reasons.append(_reason("name_shape", shape_pts, shape_txt, shape_txt != "name shape not assessed"))
 
     rdap = enr.get("rdap")
     if not rdap:
-        reasons.append(_reason("registration", 0, enr.get("rdap_note") or "not checked"))
+        reasons.append(_reason("registration", 0, enr.get("rdap_note") or "not checked", False))
     elif rdap.get("found") is False:
         reasons.append(_reason("registration", POINTS["rdap_not_found"],
-                               "checked: no RDAP record found for this name (it may already be gone)"))
+                               "checked: no RDAP record found for this name (it may already be gone)", True))
     else:
         reg = parse_day(rdap.get("registered"))
         if reg is None or day is None:
             reasons.append(_reason("registration", 0, "RDAP gave no usable registration date"
-                                   if reg is None else f"registered {reg}; no feed date to compare with"))
+                                   if reg is None else f"registered {reg}; no feed date to compare with", False))
         else:
             age = (day - reg).days
             if age <= RECENT_DAYS:
                 reasons.append(_reason("registration", POINTS["registered_recent"],
                                        f"registered {reg}, within {RECENT_DAYS} days of the feed date "
-                                       "(expected: the name came from the new-domain feed, so no points)"))
+                                       "(expected: the name came from the new-domain feed, so no points)", True))
             elif age > OLD_DAYS:
                 reasons.append(_reason("registration", POINTS["registered_old"],
-                                       f"registered {reg}, more than {OLD_DAYS} days before the feed date (not a new name)"))
+                                       f"registered {reg}, more than {OLD_DAYS} days before the feed date (not a new name)", True))
             else:
-                reasons.append(_reason("registration", 0, f"registered {reg}, {age} days before the feed date"))
+                reasons.append(_reason("registration", 0, f"registered {reg}, {age} days before the feed date", True))
         registrar = str(rdap.get("registrar") or "")
         if not registrar:
-            reasons.append(_reason("registrar", 0, "registrar not stated"))
+            reasons.append(_reason("registrar", 0, "registrar not stated", False))
         elif any(c in registrar.lower() for c in CORPORATE_REGISTRARS):
             reasons.append(_reason("registrar", POINTS["corporate_registrar"],
-                                   f"{registrar} is a corporate brand-protection registrar"))
+                                   f"{registrar} is a corporate brand-protection registrar", True))
         else:
-            reasons.append(_reason("registrar", 0, f"{registrar} is a general retail registrar"))
+            reasons.append(_reason("registrar", 0, f"{registrar} is a general retail registrar", True))
 
     site = enr.get("site")
     live = False
     if not site:
-        reasons.append(_reason("site", 0, enr.get("site_note") or "not checked"))
+        reasons.append(_reason("site", 0, enr.get("site_note") or "not checked", False))
     elif site.get("parked"):
-        reasons.append(_reason("site", POINTS["site_parked"], "the site is a parking or for-sale page"))
+        reasons.append(_reason("site", POINTS["site_parked"], "the site is a parking or for-sale page", True))
     elif isinstance(site.get("status"), int) and 200 <= site["status"] < 400:
         live = True
-        reasons.append(_reason("site", POINTS["site_live"], f"the site is live (HTTP {site['status']})"))
+        reasons.append(_reason("site", POINTS["site_live"], f"the site is live (HTTP {site['status']})", True))
     elif isinstance(site.get("status"), int):
         reasons.append(_reason("site", 0, f"checked: the site answered HTTP {site['status']} "
-                                          "(normal for a brand-new name, no points either way)"))
+                                          "(normal for a brand-new name, no points either way)", True))
     else:
         reasons.append(_reason("site", 0, "checked: no response from the site (new names often have none yet, "
-                                          "no points either way)"))
+                                          "no points either way)", True))
 
     cert = enr.get("cert")
     if not cert:
-        reasons.append(_reason("certificate", 0, enr.get("cert_note") or "not checked"))
+        reasons.append(_reason("certificate", 0, enr.get("cert_note") or "not checked", False))
     elif not cert.get("certificates"):
-        reasons.append(_reason("certificate", 0, "checked: no TLS certificate issued yet (normal for a brand-new name)"))
+        reasons.append(_reason("certificate", 0, "checked: no TLS certificate issued yet (normal for a brand-new name)", True))
     elif live:
         reasons.append(_reason("certificate", 0, f"{cert['certificates']} TLS certificate(s) issued; "
-                                                 "already counted under the live site"))
+                                                 "already counted under the live site", True))
     else:
         reasons.append(_reason("certificate", POINTS["certificate_issued"],
                                f"{cert['certificates']} TLS certificate(s) issued (first {cert.get('first_issued') or 'date unknown'}): "
-                               "someone is setting the site up"))
+                               "someone is setting the site up", True))
 
     filings = [f for f in (enr.get("form_d") or []) if isinstance(f, dict)]
     since = day - timedelta(days=FORM_D_WINDOW_DAYS) if day else None
@@ -874,11 +879,11 @@ def score_candidate(cand: dict[str, Any], enr: dict[str, Any], feed_date: str | 
     note = str(enr.get("form_d_note") or "")
     if not filings:
         if note.startswith("no Form D"):   # the search ran and came back empty
-            reasons.append(_reason("form_d", POINTS["form_d_none"], f"checked: {note}"))
+            reasons.append(_reason("form_d", POINTS["form_d_none"], f"checked: {note}", True))
         else:
-            reasons.append(_reason("form_d", 0, note or "not checked"))
+            reasons.append(_reason("form_d", 0, note or "not checked", False))
     elif not recent:
-        reasons.append(_reason("form_d", 0, f"{len(filings)} Form D filing(s) matched, but none in the last 12 months"))
+        reasons.append(_reason("form_d", 0, f"{len(filings)} Form D filing(s) matched, but none in the last 12 months", True))
     else:
         best = sorted(recent, key=lambda f: (form_d_match_kind(f) != "full_name", -(f.get("amount") or 0),
                                              str(f.get("filed"))))[0]
@@ -890,31 +895,31 @@ def score_candidate(cand: dict[str, Any], enr: dict[str, Any], feed_date: str | 
         pts = POINTS["form_d_name" if kind == "full_name" else "form_d_initials"]
         initials_pts = pts if kind == "initials" else 0
         reasons.append(_reason("form_d", pts, f"Form D filed {best.get('filed')} by '{best.get('entity')}', matched {how}; "
-                                              f"{_money(best.get('amount'))}"))
+                                              f"{_money(best.get('amount'))}", True))
         amt = best.get("amount")
         is_num = isinstance(amt, (int, float)) and not isinstance(amt, bool)
         if kind != "full_name":
-            reasons.append(_reason("form_d_amount", 0, "not counted: the filing matched by initials only"))
+            reasons.append(_reason("form_d_amount", 0, "not counted: the filing matched by initials only", True))
         elif is_num and amt >= FORM_D_LARGE_USD:
             reasons.append(_reason("form_d_amount", POINTS["form_d_large"],
-                                   f"offering of {_money(amt)} is {_money(FORM_D_LARGE_USD)} or more"))
+                                   f"offering of {_money(amt)} is {_money(FORM_D_LARGE_USD)} or more", True))
         else:
             reasons.append(_reason("form_d_amount", 0, f"offering under {_money(FORM_D_LARGE_USD)}"
-                                   if is_num else "amount not stated"))
+                                   if is_num else "amount not stated", is_num))
 
     pe = [p for p in (enr.get("pe_signals") or []) if isinstance(p, dict)]
     if pe:
         reasons.append(_reason("pe_ib_signals", POINTS["pe_signals"],
-                               f"{len(pe)} private-equity / investment-banking signal(s) supplied by you; getem did not verify them"))
+                               f"{len(pe)} private-equity / investment-banking signal(s) supplied by you; getem did not verify them", True))
     else:
-        reasons.append(_reason("pe_ib_signals", 0, "none supplied (getem never looks people up)"))
+        reasons.append(_reason("pe_ib_signals", 0, "none supplied (getem never looks people up)", False))
 
     total = sum(r["points"] for r in reasons)
     # an initials-only Form D match can never be what lifts a name into the top band
     if initials_pts and total >= TOP_BAND and total - initials_pts < TOP_BAND:
         cut = total - (TOP_BAND - 1)
         reasons.append(_reason("initials_cap", -cut, f"capped at {TOP_BAND - 1}: an initials-only Form D match "
-                                                     f"cannot lift a name into the top band ({TOP_BAND}-10) on its own"))
+                                                     f"cannot lift a name into the top band ({TOP_BAND}-10) on its own", True))
         total -= cut
     return max(1, min(10, int(round(total)))), reasons
 

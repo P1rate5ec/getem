@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from . import ConnectorUnavailable, _now, connector
-from ..core.env import flag, getenv, home
+from ..core.env import PRIVATE_FILE_MODE, flag, getenv, home, make_private_dir, make_private_file
 from ..core.http import HTTPError, cache_dir, probe, request
 
 NRD_URL = "https://www.whoisds.com/whois-database/newly-registered-domains/{token}/nrd"
@@ -210,11 +210,13 @@ def archive_file(day: str) -> Path:
 
 def atomic_write(path: Path, data: bytes) -> None:
     """Write to a temp file in the same folder, flush to disk, then rename over the target:
-    a killed run leaves either the old file or the new one, never half of one."""
-    path.parent.mkdir(parents=True, exist_ok=True)
+    a killed run leaves either the old file or the new one, never half of one. The folder
+    is created owner-only (700) and the file is created 600, before any byte is written."""
+    make_private_dir(path.parent)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.{secrets.token_hex(4)}.tmp")
     try:
-        with open(tmp, "wb") as fh:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), PRIVATE_FILE_MODE)
+        with os.fdopen(fd, "wb") as fh:
             fh.write(data)
             fh.flush()
             os.fsync(fh.fileno())
@@ -233,7 +235,8 @@ def archive_lock() -> Iterator[None]:
     fh = None
     try:
         import fcntl
-        feed_archive_dir().mkdir(parents=True, exist_ok=True)
+        make_private_dir(feed_archive_dir())
+        make_private_file(feed_archive_dir() / ".lock")
         fh = open(feed_archive_dir() / ".lock", "a+")
         fcntl.flock(fh, fcntl.LOCK_EX)
     except (ImportError, OSError):
@@ -704,8 +707,9 @@ def edgar_form_d_search(queries: Any = None, since: Any = None, until: Any = Non
     """Filing-first search: Form D filings between 'since' and 'until' (default: the last
     30 days) whose text matches each query (for example '"roofing group" OR "roofing
     partners"'). One call per query, paced like every SEC call, first page of results
-    only. Returns one record: {filings, queries: [{query, total, returned, error}],
-    since, until}. A query that fails is reported in 'queries' with its error; when every
+    only, at most EDGAR_SEARCH_MAX_QUERIES queries. Returns one record: {filings,
+    queries: [{query, total, returned, error}], skipped: [queries over the cap], since,
+    until}. A query that fails is reported in 'queries' with its error; when every
     query fails the connector raises, so the caller reports the source as down."""
     ua = sec_user_agent()  # before any network call
     qs = _queries(queries)
@@ -719,7 +723,9 @@ def edgar_form_d_search(queries: Any = None, since: Any = None, until: Any = Non
     seen: set[str] = set()
     log: list[dict[str, Any]] = []
     last: Exception | None = None
-    for q in qs[:max(1, min(EDGAR_SEARCH_MAX_QUERIES, int(max_queries)))]:
+    limit = max(1, min(EDGAR_SEARCH_MAX_QUERIES, int(max_queries)))
+    skipped = qs[limit:]   # never silent: returned as 'skipped' so the caller can say so
+    for q in qs[:limit]:
         _throttle("sec", EDGAR_DELAY_S)
         try:
             doc = request(EDGAR_FTS_URL, params={"q": q, "forms": "D", "dateRange": "custom",
@@ -740,7 +746,7 @@ def edgar_form_d_search(queries: Any = None, since: Any = None, until: Any = Non
                 filings.append(rec)
     if last is not None and all(x["error"] for x in log):
         raise last
-    return [{"filings": filings, "queries": log, "since": start.isoformat(), "until": end.isoformat(),
+    return [{"filings": filings, "queries": log, "skipped": skipped, "since": start.isoformat(), "until": end.isoformat(),
              "source": "edgar_form_d", "source_url": EDGAR_FTS_URL, "retrieved_at": _now()}]
 
 

@@ -104,6 +104,21 @@ def filing_queries(trades: Any = None, suffixes: Any = None) -> list[dict[str, A
     return out
 
 
+def queries_for_day(plan: list[dict[str, Any]], day: date | None, cap: int) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """(run, skipped): at most 'cap' queries per run, so the SEC is asked a bounded, polite
+    number of times. When there are more trades than that, the queries run are a window
+    that rotates with the as-of day (deterministic: a replay of a day asks the same
+    queries), and two consecutive days together cover every trade, well inside the
+    30-day search window. The skipped ones are returned so the run can say which."""
+    cap = max(1, int(cap))
+    if len(plan) <= cap:
+        return list(plan), []
+    start = ((day.toordinal() if day else 0) * cap) % len(plan)
+    order = plan[start:] + plan[:start]
+    run = {id(q) for q in order[:cap]}
+    return [q for q in plan if id(q) in run], [q for q in plan if id(q) not in run]
+
+
 # -- filing-first: the name filter -----------------------------------------------------------
 
 def _find_trade(toks: list[str], keywords: list[tuple[str, str]]) -> tuple[int, int, str, str] | None:
@@ -231,33 +246,34 @@ def score_filing(row: dict[str, Any]) -> tuple[int, list[dict[str, Any]]]:
     unknown (0 points), so the reasons add up to the number (before the clamp)."""
     P = FILING_POINTS
     reasons = [R._reason("form_d_filer_name", P["base"], f"base: Form D filed {row.get('filed') or 'on an unknown date'} "
-                                                         f"by '{row.get('entity')}': {row.get('reason')}")]
+                                                         f"by '{row.get('entity')}': {row.get('reason')}", True)]
     amt = _num(row.get("amount"))
     if amt is None:
-        reasons.append(R._reason("form_d_amount", 0, row.get("detail_note") or "amount not stated"))
+        reasons.append(R._reason("form_d_amount", 0, row.get("detail_note") or "amount not stated", False))
     elif amt >= R.FORM_D_LARGE_USD:
         reasons.append(R._reason("form_d_amount", P["offering_large"],
-                                 f"offering of {R._money(amt)} is {R._money(R.FORM_D_LARGE_USD)} or more"))
+                                 f"offering of {R._money(amt)} is {R._money(R.FORM_D_LARGE_USD)} or more", True))
     else:
-        reasons.append(R._reason("form_d_amount", 0, f"offering of {R._money(amt)} is under {R._money(R.FORM_D_LARGE_USD)}"))
+        reasons.append(R._reason("form_d_amount", 0, f"offering of {R._money(amt)} is under {R._money(R.FORM_D_LARGE_USD)}", True))
     year, filed = row.get("year_of_inc"), R.parse_day(row.get("filed"))
     if not isinstance(year, int) or filed is None:
-        reasons.append(R._reason("entity_age", 0, "year of incorporation not known"))
+        reasons.append(R._reason("entity_age", 0, "year of incorporation not known", False))
     elif filed.year - year <= 1:
-        reasons.append(R._reason("entity_age", P["new_entity"], f"the filer was formed in {year}, the filing year or the year before"))
+        reasons.append(R._reason("entity_age", P["new_entity"], f"the filer was formed in {year}, the filing year or the year before", True))
     else:
-        reasons.append(R._reason("entity_age", 0, f"the filer was formed in {year}"))
+        reasons.append(R._reason("entity_age", 0, f"the filer was formed in {year}", True))
     if row.get("forms") and all(f == "D/A" for f in row["forms"]):
         reasons.append(R._reason("filing_type", P["amendment_only"],
-                                 "only an amendment (D/A) was filed in the window: the raise itself is older"))
+                                 "only an amendment (D/A) was filed in the window: the raise itself is older", True))
     else:
-        reasons.append(R._reason("filing_type", 0, "a new Form D notice"))
+        reasons.append(R._reason("filing_type", 0, "a new Form D notice", True))
     dom = row.get("domain_match")
     if dom:
         reasons.append(R._reason("domain", P["domain_found"],
-                                 f"{dom['domain']} was newly registered in the feed of {dom['feed_date']}"))
+                                 f"{dom['domain']} was newly registered in the feed of {dom['feed_date']}", True))
     else:
-        reasons.append(R._reason("domain", 0, row.get("domain_note") or "no matching new domain found"))
+        reasons.append(R._reason("domain", 0, row.get("domain_note") or "no matching new domain found",
+                                 row.get("domain_checked") is True))   # False when no feed days were kept to search
     return max(1, min(10, sum(r["points"] for r in reasons))), reasons
 
 
@@ -431,14 +447,15 @@ def merge_recheck(sig: dict[str, Any], hits: list[dict[str, Any]], checked_on: s
            else "by initials only (weak: initials collide, read the filing and look for a corroborating fact)")
     if isinstance(old_pts, (int, float)) and pts > old_pts:
         new = [R._reason("form_d", pts, f"Form D filed {best.get('filed')} by '{best.get('entity')}', {when}, matched {how}; "
-                                        f"{R._money(_num(best.get('amount')))} (found by the re-check of {checked_on})")]
+                                        f"{R._money(_num(best.get('amount')))} (found by the re-check of {checked_on})", True)]
         amt = _num(best.get("amount"))
         old_amt = next((r for r in reasons if r.get("factor") == "form_d_amount"), None)
         large = amt is not None and amt >= R.FORM_D_LARGE_USD
         if large or not (old_amt and old_amt.get("points", 0) > 0):
             new.append(R._reason("form_d_amount", int(R.POINTS.get("form_d_large", 0)) if large else 0,
                                  f"offering of {R._money(amt)} is {R._money(R.FORM_D_LARGE_USD)} or more" if large
-                                 else ("amount not stated" if amt is None else f"offering under {R._money(R.FORM_D_LARGE_USD)}")))
+                                 else ("amount not stated" if amt is None else f"offering under {R._money(R.FORM_D_LARGE_USD)}"),
+                                 amt is not None))
             reasons = [r for r in reasons if r.get("factor") != "form_d_amount"]
         at = next((i for i, r in enumerate(reasons) if r.get("factor") == "form_d"), len(reasons))
         reasons = [r for r in reasons if r.get("factor") != "form_d"]

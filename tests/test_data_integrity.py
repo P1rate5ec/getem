@@ -185,17 +185,19 @@ def test_radar_rerun_without_evidence_keeps_the_stored_score_end_to_end():
     r = service.run_method(RADAR, good, provider="mock", offline=True)
     assert r["ok"]
     [sig] = service.search_signals(RADAR)["data"]
-    assert sig["score"] == 10
+    # score table 2026.12.19-2: base 3 + registrar 1 + live site 1 + Form D by name 3 + large 1;
+    # a recent registration is 0 now (every feed name is recent), so 9, not 10
+    assert sig["score"] == 9
     service.record_outcome(sig["signal_id"], "confirmed", confirmed_on="2027-03-01", proof_url="https://news.example/deal")
     bare = {"acknowledge_not_advice": True, "domains": [DOMAIN], "feed_date": "2026-12-18"}
     r = service.run_method(RADAR, bare, provider="mock", offline=True)
     assert r["ok"] and r["data"]["signals_stored"] == 1
     [again] = service.search_signals(RADAR)["data"]
-    assert again["score"] == 10 and again["outcome"] == "confirmed" and again["proof_url"] == "https://news.example/deal"
+    assert again["score"] == 9 and again["outcome"] == "confirmed" and again["proof_url"] == "https://news.example/deal"
     assert {r["factor"]: r["points"] for r in again["reasons"]}["form_d"] == 3
     assert any(e["fact"] == "form_d" for e in again["evidence"])
     h = service.signal_history(sig["signal_id"])["data"]
-    assert [(x["score"], x["incoming_score"], x["change"]) for x in h["scores"]] == [(10, 10, "new"), (10, 3, "held")]
+    assert [(x["score"], x["incoming_score"], x["change"]) for x in h["scores"]] == [(9, 9, "new"), (9, 3, "held")]
     assert [x["outcome"] for x in h["outcomes"]] == ["confirmed"]
 
 
@@ -658,7 +660,7 @@ def test_scoreboard_shows_the_rate_at_the_minimum_and_breaks_it_down_by_version(
     assert one["lead_days"] == {"n": 4, "median": 25.0, "min": 10, "max": 40}
     assert (two["decided"], two["sample_too_small"], two["hit_rate"], two["confirmed_unproven"]) == (3, True, None, 2)
     assert (none["total"], none["pending"], none["decided"], none["hit_rate"]) == (1, 1, 0, None)
-    assert set(one) == set(two) == set(none) == {"score_version", "filter_version", "total", "pending", "confirmed",
+    assert set(one) == set(two) == set(none) == {"score_version", "filter_version", "origin", "total", "pending", "confirmed",
                                                  "false", "decided", "confirmed_unproven", "sample_too_small",
                                                  "hit_rate", "lead_days"}
     # one below the minimum and the rate is gone again

@@ -169,7 +169,9 @@ def test_score_with_nothing_checked_is_the_base_and_says_not_checked():
     for name in ("registration", "site", "certificate", "form_d"):
         assert f[name]["points"] == 0 and "not checked" in f[name]["detail"]
     assert f["pe_ib_signals"]["points"] == 0
-    assert all(set(r) == {"factor", "points", "detail"} and isinstance(r["points"], int) for r in reasons)
+    assert all(set(r) == {"factor", "points", "detail", "checked"} and isinstance(r["points"], int) for r in reasons)
+    # every reason says outright whether its source was looked at (the store relies on it)
+    assert [r["factor"] for r in reasons if not r["checked"]] == ["registration", "site", "certificate", "form_d", "pe_ib_signals"]
 
 
 def test_score_arithmetic_adds_up_and_clamps():
@@ -593,7 +595,7 @@ def test_service_stores_signals_and_weekly_trade_counts_without_double_counting(
         [("domain", "fremontelectriciangroup.com", "electrical", 2, "pending")]
     assert found[0]["signal_id"].startswith("sig_") and found[0]["first_seen"] == "2026-12-17"
     assert found[0]["reasons"][0] == {"factor": "trade_suffix_match", "points": 3,
-                                      "detail": "base: trade word 'electrician' (electrical) followed by 'group'"}
+                                      "detail": "base: trade word 'electrician' (electrical) followed by 'group'", "checked": True}
     want = [{"method": SLUG, "trade": "electrical", "iso_week": "2026-W51", "count": 1}]
     assert service.history(SLUG)["data"]["trade_trend"] == want
     # the same day's feed again: still one signal, still a count of one

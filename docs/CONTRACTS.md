@@ -80,7 +80,7 @@ with a `signals` list; the service layer stores them. Unique on
 | `key` | str | e.g. the domain name, lower case |
 | `trade` | str \| null | e.g. `electrical` |
 | `score` | int | 1 to 10, computed in code, never by an LLM |
-| `reasons` | list | `[{"factor": str, "points": number, "detail": str}]`, in the order applied |
+| `reasons` | list | `[{"factor": str, "points": number, "detail": str, "checked": bool}]`, in the order applied (`checked` optional; the Roll-Up Radar sets it on every reason) |
 | `evidence` | list | Evidence refs (section 4) |
 | `first_seen`, `last_seen` | str | date of the feed or observation, `YYYY-MM-DD` |
 | `outcome` | str | `pending` \| `confirmed` \| `false` |
@@ -273,8 +273,8 @@ counts how stored signals turned out. Shape of `data`:
  "total": 27, "pending": 4, "confirmed": 17, "false": 6, "decided": 23,
  "confirmed_unproven": 2, "sample_too_small": false, "hit_rate": 0.7391,
  "lead_days": {"n": 5, "median": 20, "min": 5, "max": 40},
- "by_version": [{"score_version": null, "filter_version": null, "total": 1, ...same keys...},
-                {"score_version": "score-1", "filter_version": "filter-1", ...}]}
+ "by_version": [{"score_version": null, "filter_version": null, "origin": null, "total": 1, ...same keys...},
+                {"score_version": "score-1", "filter_version": "filter-1", "origin": "domain", ...}]}
 ```
 
 - `decided = confirmed + false`; `hit_rate = confirmed / decided`, rounded to 4
@@ -283,8 +283,10 @@ counts how stored signals turned out. Shape of `data`:
   `by_version` group.
 - `lead_days` summarises confirmed signals that have a `lead_days` (median may be
   a .5 float); all null when `n` is 0.
-- `by_version` groups by (`score_version`, `filter_version`), sorted with nulls
-  (signals stored before versions existed) first.
+- `by_version` groups by (`score_version`, `filter_version`, `origin`), sorted with
+  nulls (signals stored before versions existed) first; each group carries its
+  `origin` (`"domain"`, `"filing"` or null), so filing-first signals are never
+  pooled with domain signals.
 - `confirmed_unproven` counts confirmed signals without a proof link; unproven
   confirmations still count in the hit rate. Warnings say when the sample is too
   small and when proofs are missing.

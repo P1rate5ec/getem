@@ -425,7 +425,7 @@ class Store:
                         extra.pop("origin", None)        # how a signal was first found does not change
                     sets = {"trade": s.get("trade") if s.get("trade") is not None else old["trade"], "score": score,
                             "reasons_json": _j(reasons), "evidence_json": _j(evidence), "first_seen": new_first,
-                            "last_seen": new_last, "run_id": run_id, **extra}
+                            "last_seen": new_last, "run_id": run_id or old["run_id"], **extra}   # a write with no run (re-check) keeps the last run
                     if old["confirmed_on"]:
                         sets["lead_days"] = lead_days(new_first, old["confirmed_on"])
                     con.execute(f"UPDATE signals SET {', '.join(k + '=?' for k in sets)} WHERE signal_id=?",
@@ -586,7 +586,7 @@ class Store:
 
     def outcome_rows(self, method: str | None = None) -> list[dict[str, Any]]:
         """The few columns the scoreboard needs, for every signal (no limit)."""
-        q, args = "SELECT outcome, score_version, filter_version, lead_days, proof_url FROM signals", []
+        q, args = "SELECT outcome, score_version, filter_version, origin, lead_days, proof_url FROM signals", []
         if method:
             q, args = q + " WHERE method = ?", [method]
         with self._conn() as con:

@@ -315,7 +315,8 @@ def test_candidates_without_shape_fields_are_shaped_from_the_domain():
     score, reasons = R.score_candidate({"domain": "smithdentalgroup.com", "reason": "x"}, {}, None)
     assert by_factor(reasons)["name_shape"]["points"] == -2 and score == 1
     score, reasons = R.score_candidate({"reason": "x"}, {}, None)
-    assert by_factor(reasons)["name_shape"] == {"factor": "name_shape", "points": 0, "detail": "name shape not assessed"}
+    assert by_factor(reasons)["name_shape"] == {"factor": "name_shape", "points": 0, "detail": "name shape not assessed",
+                                                   "checked": False}
 
 
 # ---------- overrides still work --------------------------------------------------------------

@@ -8,7 +8,9 @@ import gzip
 import io
 import json
 import zipfile
-from datetime import datetime, timedelta, timezone
+from datetime import date, timedelta
+
+import pytest
 
 import getem.connectors.rollup as rollup
 from getem import service
@@ -19,7 +21,17 @@ from getem.core.http import HTTPError
 from getem.store import Store
 
 RADAR = "pe-rollup-radar"
-YESTERDAY = (datetime.now(timezone.utc).date() - timedelta(days=1)).isoformat()
+# A fixed past day instead of the wall clock (see tests/test_daily_ops.py): the daily job's
+# clock is pinned to it below, so the job's "yesterday" is the same in any year and never
+# later than the store's pinned clock (conftest).
+TODAY = date(2026, 12, 15)
+YESTERDAY = (TODAY - timedelta(days=1)).isoformat()
+
+
+@pytest.fixture(autouse=True)
+def _job_clock(monkeypatch):
+    from getem import radar_ops
+    monkeypatch.setattr(radar_ops, "_today", lambda: TODAY)
 
 
 def nrd_zip(text):

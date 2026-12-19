@@ -146,7 +146,11 @@ def test_live_lookup_rejects_collisions_and_says_why(monkeypatch, no_sleep):
     assert rec["form_d"] == [] and rec["form_d_rejected"][0]["entity"] == "SDG Fund II LP"
     assert "'fund'" in rec["form_d_rejected"][0]["why_not"]
     sig, = steps(res)["radar"].output["signals"]
-    assert by_factor(sig["reasons"])["form_d"]["points"] == 0
+    # the search ran and nothing matched once the collision was rejected: a checked negative
+    # (score table 2026.12.19-2: form_d_none), never a match
+    fd = by_factor(sig["reasons"])["form_d"]
+    assert fd["points"] == R.POINTS["form_d_none"] and fd["detail"].startswith("checked: no Form D")
+    assert fd["checked"] is True and "form_d_amount" not in by_factor(sig["reasons"])
 
 
 # ---------- Finding 9: as-of (replays never count later filings) -------------------------------
@@ -169,7 +173,10 @@ def test_replay_of_an_old_day_does_not_count_a_filing_made_after_it():
     assert "filed later" in rec["form_d_note"]
     sig, = steps(res)["radar"].output["signals"]
     f = by_factor(sig["reasons"])
-    assert f["form_d"]["points"] == 0 and "form_d_amount" not in f and sig["score"] == R.BASE_POINTS
+    # as of the feed day there was no Form D: scored like a live run on that day would have
+    # scored it (checked, none found), never with the later filing's points
+    assert f["form_d"]["points"] == R.POINTS["form_d_none"] and "form_d_amount" not in f
+    assert sig["score"] == R.BASE_POINTS + R.POINTS["form_d_none"]
     assert "filed later" in f["form_d"]["detail"]
     later = next(e for e in sig["evidence"] if e["fact"] == "form_d_filed_later")
     assert later["data"]["days_after"] == 20 and later["data"]["match_kind"] == "full_name"
@@ -305,9 +312,14 @@ def test_filing_first_run_publishes_filing_signals(monkeypatch, no_sleep):
     granite = next(x for x in out["excluded"] if x["entity"] == "Granite Plumbing Group LLC")
     assert "Pooled Investment Fund" in granite["why_excluded"]
     assert [x["entity"] for x in out["filed_later"]] == ["Coastal Pool Brands, Inc."]
-    # politeness: one search per trade, all paced; XML only for kept filers
+    # politeness: one search per trade, at most EDGAR_SEARCH_MAX_QUERIES a run, all paced;
+    # the trades left out are named in the output and the note; XML only for kept filers
     fts = [u for u in calls if u == rollup.EDGAR_FTS_URL]
-    assert len(fts) == len(F.filing_queries()) <= rollup.EDGAR_SEARCH_MAX_QUERIES
+    planned = len(F.filing_queries())
+    assert len(fts) == out["queries"] == min(planned, rollup.EDGAR_SEARCH_MAX_QUERIES) and out["queries_planned"] == planned
+    assert len(out["trades_not_searched"]) == planned - len(fts)
+    if out["trades_not_searched"]:
+        assert f"{planned - len(fts)} of {planned} trade queries not run" in out["note"]
     assert len([u for u in calls if u.endswith(".xml")]) == 2
     assert len(no_sleep) <= len(calls) and all(0 < n <= rollup.EDGAR_DELAY_S for n in no_sleep)
     # no personal contact fields anywhere in the output

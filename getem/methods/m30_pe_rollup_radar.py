@@ -533,7 +533,7 @@ class PeRollupRadarTool(Tool):
         except (TypeError, ValueError):
             days = F.FILING_WINDOW_DAYS
         out: dict[str, Any] = {"status": "ok", "ran": False, "mode": mode, "note": "", "since": None, "until": None,
-                               "queries": 0, "filings_found": 0, "rows": [], "signals": [], "excluded": [], "filed_later": [],
+                               "queries": 0, "queries_planned": 0, "trades_not_searched": [], "filings_found": 0, "rows": [], "signals": [], "excluded": [], "filed_later": [],
                                "ignored_counts": {}, "search_log": [], "sources_down": {}}
 
         def skip(why: str) -> dict[str, Any]:
@@ -551,9 +551,12 @@ class PeRollupRadarTool(Tool):
                         'Set it, or set filing_first to "on" to have this reported as a missing source.')
         until = feed_day or datetime.now(timezone.utc).date()
         since = until - timedelta(days=days)
-        plan = F.filing_queries(ctx.get("trades"), ctx.get("suffixes"))
-        out.update(ran=True, since=since.isoformat(), until=until.isoformat(), queries=len(plan))
         from ..connectors import run_connector
+        from ..connectors.rollup import EDGAR_SEARCH_MAX_QUERIES
+        plan, not_run = F.queries_for_day(F.filing_queries(ctx.get("trades"), ctx.get("suffixes")), until,
+                                          EDGAR_SEARCH_MAX_QUERIES)
+        out.update(ran=True, since=since.isoformat(), until=until.isoformat(), queries=len(plan),
+                   queries_planned=len(plan) + len(not_run), trades_not_searched=[q["trade"] for q in not_run])
 
         def down(name: str, e: Exception) -> None:
             out["sources_down"].setdefault(name, f"{type(e).__name__}: {str(e)[:200]}")
@@ -598,6 +601,7 @@ class PeRollupRadarTool(Tool):
         domains, arch = F.find_domains({F.filing_key(r): r["words"] for r in rows}, until)
         for r in rows:
             r["domain_match"] = domains.get(F.filing_key(r))
+            r["domain_checked"] = not arch["note"]   # False: no kept feed days could be searched
             r["domain_note"] = (arch["note"] or f"no matching new .com in the {arch['days_searched']} kept feed day(s) "
                                                 f"({arch['first_day']} to {arch['last_day']})")
         out["domain_search"] = arch
@@ -622,6 +626,10 @@ class PeRollupRadarTool(Tool):
                          + "; ".join(f"{k} ({v})" for k, v in sorted(out["sources_down"].items())))
         if cut:
             notes.append(f"{len(cut)} query(ies) matched more filings than one page returns; only the first page was read.")
+        if not_run:
+            notes.append(f"{len(not_run)} of {out['queries_planned']} trade queries not run in this run (at most "
+                         f"{EDGAR_SEARCH_MAX_QUERIES} SEC searches a run; the trades rotate day by day, so the next run "
+                         f"covers them): {', '.join(out['trades_not_searched'])}.")
         notes.append(f"Searched Form D filings from {since} to {until} with {len(plan)} queries: {out['filings_found']} found, "
                      f"{len(out['signals'])} kept, {len(out['excluded'])} excluded with a reason, "
                      f"{sum(res['ignored_counts'].values())} without a trade and platform word in the name.")
@@ -688,7 +696,6 @@ class PeRollupRadarTool(Tool):
                 # shared contract: provenance of the number, null when unknown
                 "origin": "domain", "registered_on": R.parse_day(rdap.get("registered")).isoformat()
                 if rdap and R.parse_day(rdap.get("registered")) else None,
-                "score_version": R.SCORE_VERSION, "filter_version": R.FILTER_VERSION,
                 # display text for the shortlist (nested, so the report table stays at ten columns)
                 "checks": {
                     "name_shape": c.get("shape") or "neutral",
@@ -699,6 +706,8 @@ class PeRollupRadarTool(Tool):
                     "pe_signals": len(enr.get("pe_signals") or []),
                 },
                 **self._form_d_fields(filings, later),
+                # after form_d_filed_on, so the report's ten-column signals table shows the dates first
+                "score_version": R.SCORE_VERSION, "filter_version": R.FILTER_VERSION,
                 "reasons": reasons, "evidence": evidence,
             })
         signals.sort(key=lambda s: (-s["score"], s["key"]))
