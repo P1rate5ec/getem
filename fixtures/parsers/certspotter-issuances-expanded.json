@@ -1,0 +1,27 @@
+[
+  {"_note": "Hand-written in the shape of a Cert Spotter /v1/issuances answer with expand=dns_names and expand=issuer. Not a capture; hashes are made up. A parser must skip this note object's missing dates rather than invent them."},
+  {
+    "id": "8812345001",
+    "tbs_sha256": "0000000000000000000000000000000000000000000000000000000000000001",
+    "cert_sha256": "1000000000000000000000000000000000000000000000000000000000000001",
+    "dns_names": ["northstarroofinggroup.com", "www.northstarroofinggroup.com"],
+    "pubkey_sha256": "2000000000000000000000000000000000000000000000000000000000000001",
+    "issuer": {"friendly_name": "Let's Encrypt", "website": "https://letsencrypt.org/", "caa_domains": ["letsencrypt.org"],
+               "operator": {"name": "ISRG", "website": "https://www.abetterinternet.org/"},
+               "name": "C=US, O=Let's Encrypt, CN=R11", "pubkey_sha256": "3000000000000000000000000000000000000000000000000000000000000001"},
+    "not_before": "2026-11-03T09:15:00Z",
+    "not_after": "2027-02-01T09:14:59Z",
+    "revoked": false
+  },
+  {
+    "id": "8812345002",
+    "tbs_sha256": "0000000000000000000000000000000000000000000000000000000000000002",
+    "cert_sha256": "1000000000000000000000000000000000000000000000000000000000000002",
+    "dns_names": ["mail.northstarroofinggroup.com"],
+    "pubkey_sha256": "2000000000000000000000000000000000000000000000000000000000000002",
+    "issuer": {"friendly_name": "Google Trust Services", "name": "C=US, O=Google Trust Services, CN=WR3"},
+    "not_before": "2026-11-10T00:00:00Z",
+    "not_after": "2027-02-08T23:59:59Z",
+    "revoked": false
+  }
+]
