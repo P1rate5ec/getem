@@ -32,11 +32,12 @@ getem run pe-rollup-radar -i in.json --offline --out out/  # writes .md, .json a
 getem watch pe-rollup-radar --offline          # demo on the bundled sample; schedule it WITHOUT --offline to follow the live feed (exit 5 = feed or a source was down)
 getem history pe-rollup-radar --weeks 8        # runs, top signals and trades by ISO week
 getem signals pe-rollup-radar --format csv     # the running sheet
-getem outcome <signal_id> confirmed --note "press release"   # or: false
+getem outcome <signal_id> confirmed --date YYYY-MM-DD --proof https://... --note "press release"   # or: false
 getem recheck pe-rollup-radar --limit 25       # daily: look for a Form D filed since each pending name was first seen (exit 5 = SEC not reachable)
 ```
 
 Without installing, use 'python -m getem' instead of 'getem'. Starter input: assets/example-input.json.
+The daily run, step by step for a non-developer (schedule, healthy and unhealthy runs, backups, the first live run checklist): docs/DAILY_RUN.md in the getem repository.
 Daily use: 'getem watch pe-rollup-radar -i in.json --save' stores the watch input; '--every 24' keeps repeating (minimum 1 hour). Live Form D lookups need GETEM_CONTACT="Your Name you@example.com". Each live watch run also catches up on missed feed days (look-back 7 days, '--lookback N' or GETEM_NRD_LOOKBACK_DAYS; the free list keeps only a few days), keeps every day's list and full near-miss list in <GETEM_HOME>/feeds/nrd/, and records gaps: 'getem watch pe-rollup-radar --gaps' shows the ledger (exit 5 while a recent day is an unrecovered gap). '--replay FILE --feed-date YYYY-MM-DD', '--replay YYYY-MM-DD', '--replay FIRST..LAST' or '--replay all' scans a dated list or kept days again offline, labelled as a replay.
 Exit codes: 0 done; 5 partial (tell the user which data was missing, from the Data completeness table); 3 blocked by a compliance check (explain why; do not work around it); 4 invalid input (fix the named fields and rerun); 2 setup problem.
 

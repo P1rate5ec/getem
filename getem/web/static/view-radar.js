@@ -3,6 +3,7 @@
 
 import { h, api, badge, notices, pageHead, routeLink, show, clear, table, when, empty, qs, pre, loading, extLink, safeUrl, DASH } from "/static/core.js";
 import { gapsBlock } from "/static/radar-gaps.js";
+import { runPanel } from "/static/radar-run.js";
 
 const OUTCOMES = [["confirmed", "Confirmed"], ["false", "False alarm"], ["pending", "Reset to pending"]];
 
@@ -25,8 +26,8 @@ export async function render(ctx) {
     "Newly registered .com names that pair a local trade with group, partners, holdings, alliance or brands. A lead to check, not a fact, and not financial advice."));
 
   const csv = h("a", { class: "btn", download: "getem-signals.csv", text: "Download CSV" });
-  ctx.root.append(h("div", { class: "actions" }, routeLink(`/methods/${m}`, "Run the radar", "btn btn-primary"), csv,
-    routeLink(`/runs?method=${m}`, "Radar runs", "btn")));
+  ctx.root.append(h("div", { class: "actions" }, csv, routeLink(`/runs?method=${m}`, "Radar runs", "btn"),
+    routeLink(`/methods/${m}`, "Full input form", "btn")));
 
   // asked from the list, so a build without the method is not an error anywhere
   const list = await api("/api/methods");
@@ -35,6 +36,9 @@ export async function render(ctx) {
     ctx.root.append(h("p", { class: "notice notice-warn",
       text: `The ${method} method is not installed in this build yet. The feed below fills in once it is installed and has run.` }));
   }
+
+  // the short "run today's radar" path (radar-run.js); the feed below reloads after a run
+  ctx.root.append(runPanel({ method, installed, onDone: () => { loadSignals(); loadTrend(); } }));
 
   // -- filters -------------------------------------------------------------------
   const q = h("input", { type: "search", id: "r-q", placeholder: "Search names…", autocomplete: "off" });
@@ -93,8 +97,7 @@ export async function render(ctx) {
     if (!rows.length) {
       const filtered = q.value.trim() || trade.value || minScore.value || outcome.value;
       feed.append(empty(filtered ? "No signal matches these filters." : "No signals yet.",
-        filtered || !installed ? null : h("p", null, routeLink(`/methods/${m}`, "Run the radar"),
-          " to fill this feed. An offline run with the bundled sample list works without a network.")));
+        filtered || !installed ? null : h("p", { text: "Run today's radar above to fill this feed. The bundled sample works without a network." })));
       return;
     }
     feed.append(h("p", { class: "muted count", text: `${rows.length} signal(s), highest score first` }),

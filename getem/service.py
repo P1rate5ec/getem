@@ -31,6 +31,7 @@ from .store import OUTCOMES, Store, new_id
 EXIT = {"ok": 0, "error": 1, "usage": 2, "blocked": 3, "invalid": 4, "partial": 5}
 SURFACES = ("cli", "api", "web", "webhook", "mcp", "watch", "python")
 OPTIONAL_EXTRAS = {"scrapling": "fetch", "docling": "docs"}
+FLAGSHIP = "pe-rollup-radar"  # shown first and marked in `getem list` and the web catalog; ids/order unchanged
 
 
 def envelope(status: str, data: Any = None, errors: list[str] | None = None,
@@ -56,7 +57,8 @@ def _tool(slug: str):
 def list_methods() -> dict[str, Any]:
     rows = [{"slug": t.slug, "title": t.spec.title, "verdict": t.spec.verdict, "risk": t.spec.risk_level,
              "tags": list(t.spec.tags), "summary": t.spec.summary,
-             "fetches_data": any(s.connector for s in t.spec.steps)} for t in registry.all()]
+             "fetches_data": any(s.connector for s in t.spec.steps),
+             "flagship": t.slug == FLAGSHIP} for t in registry.all()]
     return envelope("ok", rows, warnings=[f"plugin failed to load: {f}" for f in registry.failures])
 
 

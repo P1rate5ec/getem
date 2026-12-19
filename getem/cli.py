@@ -1,4 +1,7 @@
-"""getem: list | describe | example | run | watch | recheck | history | signals | outcome | approve | serve | mcp | doctor
+"""getem: list | describe | example | run | watch | recheck | history | signals | outcome | approve | serve |
+login-link | mcp | doctor
+
+Start here: the daily Roll-Up Radar is `getem watch pe-rollup-radar` (see docs/DAILY_RUN.md).
 
 Every command calls getem.service; the process exit code is the service exit code:
 0 ok, 1 step error, 2 usage/config error, 3 blocked by a compliance check, 4 invalid
@@ -61,17 +64,30 @@ def _table(rows: list[list[Any]], head: list[str]) -> str:
 def _cmd_list(args) -> int:
     r = service.list_methods()
     rows = r["data"]
-    if args.slugs:
+    if args.slugs:  # stable for scripts: every slug, registry order, nothing else
         print("\n".join(m["slug"] for m in rows))
         return 0
     if args.json:
         print(_json(rows))
         return 0
     w = max((len(m["slug"]) for m in rows), default=0)
-    for m in rows:
+
+    def line(m: dict[str, Any]) -> str:
         flag = f" [RISK: {m['risk'].upper()}]" if m["risk"] != "low" else ""
         net = " [fetches data]" if m["fetches_data"] else ""
-        print(f"{m['slug'].ljust(w)}  {m['verdict']:<20} {m['title']}{flag}{net}")
+        return f"{m['slug'].ljust(w)}  {m['verdict']:<20} {m['title']}{flag}{net}"
+
+    top = [m for m in rows if m.get("flagship")]
+    rest = [m for m in rows if not m.get("flagship")]
+    if top:
+        print("FLAGSHIP: the daily Roll-Up Radar")
+        for m in top:
+            print(line(m))
+        print(f"  start here: getem watch {top[0]['slug']}   (set GETEM_CONTACT first; "
+              "guide: docs/DAILY_RUN.md)\n")
+        print(f"Other methods ({len(rest)})")
+    for m in rest:
+        print(line(m))
     print(f"\n{len(rows)} methods")
     _notes(r)
     return 0
@@ -495,9 +511,145 @@ def _cmd_serve(args) -> int:
     return int(api.serve(port=args.port, quiet=args.quiet) or 0)
 
 
+def _cmd_login_link(args) -> int:
+    """Ask a running `getem serve` for a fresh one-time browser login link. Uses the local
+    bearer token from GETEM_HOME to call POST /api/login-link on 127.0.0.1 (never through a
+    proxy) and prints only the link: the token itself is never printed."""
+    import http.client
+    from . import api
+    port = int(args.port)
+    if not 0 < port < 65536:
+        _err("--port must be 1-65535")
+        return Exit.USAGE
+    try:  # read, never create: a token that does not exist yet means no server has run here
+        token = api.token_path().read_text(encoding="utf-8").strip()
+    except OSError:
+        token = ""
+    if not token:
+        _err(f"no API token in {api.token_path().parent}: start the server with 'getem serve' "
+             "(it prints a login link itself); use the same GETEM_HOME for both")
+        return Exit.USAGE
+    host = f"{api.BIND_HOST}:{port}"
+    try:
+        con = http.client.HTTPConnection(api.BIND_HOST, port, timeout=10)
+        con.request("POST", "/api/login-link", body=b"{}", headers={
+            "Host": host, "Authorization": f"Bearer {token}", "Content-Type": "application/json",
+            "Accept": "application/json", "User-Agent": f"getem/{__version__} login-link"})
+        res = con.getresponse()
+        raw = res.read(65536)
+        con.close()
+    except OSError as e:
+        _err(f"no getem server answered on http://{host} ({e.strerror or type(e).__name__}). "
+             "Start it with 'getem serve' (or pass --port)")
+        return Exit.ERROR
+    try:
+        env_ = json.loads(raw.decode("utf-8"))
+    except ValueError:
+        env_ = None
+    url = ((env_ or {}).get("data") or {}).get("url") if isinstance(env_, dict) else None
+    if res.status != 200 or not isinstance(url, str) or not url.startswith(f"http://{host}/login?code="):
+        if res.status == 401:
+            _err(f"the server on {host} refused this computer's token: it was probably started with a "
+                 "different GETEM_HOME")
+        else:
+            why = "; ".join((env_ or {}).get("errors") or []) if isinstance(env_, dict) else ""
+            _err(f"the server on {host} did not make a login link (HTTP {res.status}){': ' + why if why else ''}")
+        return Exit.ERROR
+    ttl = (env_.get("data") or {}).get("expires_in_s")
+    if args.json:
+        print(_json({"url": url, "expires_in_s": ttl}))
+    else:
+        print(url)
+        mins = f"{int(ttl) // 60} minutes" if isinstance(ttl, int) else "a few minutes"
+        print(f"one-time login link: open it in your browser; it works once, within {mins}. Keep it private.",
+              file=sys.stderr)
+    return 0
+
+
 def _cmd_mcp(args) -> int:
     from . import mcp_server
     return int(mcp_server.serve() or 0)
+
+
+def _radar_readiness(d: dict[str, Any]) -> list[str]:
+    """The doctor's first block: is the daily Roll-Up Radar ready, in plain words.
+    Read-only: it reads the store and the feed ledger and changes nothing."""
+    radar = service.FLAGSHIP
+    out = [f"Roll-Up Radar ({radar}) readiness"]
+    todo: list[str] = []
+
+    def item(ok: bool | None, text: str) -> None:
+        out.append(f"  [{'ok' if ok else ('--' if ok is None else '!!')}] {text}")
+
+    env_set = d.get("env") or {}
+    if env_set.get("GETEM_CONTACT"):
+        item(True, "GETEM_CONTACT is set (sent to sec.gov only, for SEC EDGAR Form D lookups)")
+    else:
+        item(False, "GETEM_CONTACT is not set: Form D lookups and the filing-first search are skipped "
+                    "(\"not checked\"), so scores stay low")
+        todo.append('export GETEM_CONTACT="Your Name you@example.com"')
+    if env_set.get("GETEM_OFFLINE"):
+        item(False, "GETEM_OFFLINE is set: the daily job cannot fetch the live feed (every run is a gap)")
+        todo.append("unset GETEM_OFFLINE for the scheduled job")
+    try:
+        led = service.feed_ledger(radar)
+    except Exception as e:  # doctor must never crash on a damaged ledger
+        led = service.envelope("error", None, [f"{type(e).__name__}: {e}"])
+    v = led.get("data")
+    if not v:
+        item(False, "feed ledger could not be read: " + "; ".join(led.get("errors") or ["unknown error"]))
+    else:
+        kept = [x for x in v["days"] if x["status"] in ("captured", "recovered")]
+        if kept:
+            last = kept[0]
+            item(True, f"last captured feed day: {last['feed_date']} ({_dash(last['count'])} names); "
+                       f"latest expected: {v['latest_expected']}")
+        else:
+            item(None if not v["days"] or not any(x["recorded"] for x in v["days"]) else False,
+                 "no live feed day captured yet (the first real run is: getem watch " + radar + ")")
+            todo.append(f"getem watch {radar}")
+        gaps = sorted(v.get("gaps_in_window") or [])
+        if gaps:
+            item(False, f"unrecovered gaps in the last {v['lookback_days']} day(s): {', '.join(gaps)} "
+                        f"(details: getem watch {radar} --gaps)")
+        older = [x["feed_date"] for x in v["days"] if x["status"] == "gap" and not x["in_window"]]
+        if older:
+            item(False, f"{len(older)} older day(s) are permanent gaps (the free list no longer has them)")
+        pending = [x["feed_date"] for x in v["days"] if x["status"] == "pending"]
+        if len(pending) > 1:
+            item(False, f"{len(pending)} day(s) waiting to be fetched: is the daily job scheduled? "
+                        "(docs/DAILY_RUN.md)")
+        if not gaps and kept:
+            item(True, "no gaps in the look-back window")
+    try:
+        runs = service.history(radar, limit=1)["data"]["runs"]
+    except Exception:
+        runs = []
+    if runs:
+        x = runs[0]
+        item(x["status"] == "ok", f"last radar run: {x['started_at']} [{x['status']}]"
+                                  + (" OFFLINE (sample or file, not live)" if x.get("offline") else "")
+                                  + f" via {x.get('surface')}")
+    else:
+        item(None, "no radar run stored yet")
+    loose = (d.get("permissions") or {}).get("loose") or []
+    if loose:
+        item(False, f"{len(loose)} data file(s) readable by other users (see the notes below; "
+                    "getem serve tightens them, or chmod go-rwx)")
+    else:
+        item(True, "data folder permissions: owner-only")
+    s = d.get("store") or {}
+    if not s.get("ok"):
+        item(False, f"store cannot be opened: {s.get('error')}")
+    p = (d.get("providers") or {}).get("ollama") or {}
+    item(True if p.get("reachable") else None,
+         "Ollama is running: the optional summary is written by your local model" if p.get("reachable") else
+         "Ollama is not running: the scan and scores are unaffected; only the optional summary is a "
+         "placeholder (mock)")
+    out.append("  data folder: " + str(d.get("home")))
+    if todo:
+        out.append("  next: " + "  then  ".join(todo))
+    return out
 
 
 def _cmd_doctor(args) -> int:
@@ -507,7 +659,10 @@ def _cmd_doctor(args) -> int:
         print(_json(r))
         return int(r["exit_code"])
     p = d["providers"]
-    print(f"getem {d['version']} on Python {d['python']}")
+    print(f"getem {d['version']} on Python {d['python']}\n")
+    for ln in _radar_readiness(d):
+        print(ln)
+    print("\nDetails")
     print(f"methods: {d['methods']}; plugin files: {d['plugin_files'] or 'none'}")
     for f in d["plugin_failures"]:
         print(f"  plugin failure: {f}")
@@ -682,6 +837,11 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--port", type=int, default=8765)
     a.add_argument("--quiet", "-q", action="store_true")
     a.set_defaults(fn=_cmd_serve)
+
+    a = sub.add_parser("login-link", help="print a fresh one-time browser login link for a running 'getem serve'")
+    a.add_argument("--port", type=int, default=8765, help="the port 'getem serve' listens on (default 8765)")
+    a.add_argument("--json", action="store_true")
+    a.set_defaults(fn=_cmd_login_link)
 
     a = sub.add_parser("mcp", help="stdio MCP server")
     a.set_defaults(fn=_cmd_mcp)

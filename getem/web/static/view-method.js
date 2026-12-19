@@ -68,6 +68,10 @@ export async function render(ctx) {
   const d = env.data;
   ctx.setTitle(d.title || slug);
   ctx.root.append(h("p", { class: "crumbs" }, routeLink("/", "Methods"), " / ", h("code", { text: d.slug })));
+  if (slug === "pe-rollup-radar") {
+    ctx.root.append(h("p", { class: "callout" }, "This is the full form with every input. For the short path with sensible defaults, use ",
+      routeLink("/radar", "Run today's radar"), "."));
+  }
   ctx.root.append(pageHead(show(d.title), d.method || null));
   ctx.root.append(h("p", { class: "badges" }, badge("verdict", d.verdict), badge("risk", d.risk_level)),
     d.verdict_why ? h("p", { class: "muted", text: d.verdict_why }) : null,
@@ -167,8 +171,11 @@ export async function render(ctx) {
   const clearBtn = h("button", { type: "button", class: "btn", text: "Clear" });
   clearBtn.addEventListener("click", () => { fill({}); status.textContent = "Cleared."; });
 
+  // The radar's scan, lookups and score are code: a dry run only mocks its summary, so it is
+  // not ticked by default there (it is for the other methods, whose output is mostly model text).
+  const radar = slug === "pe-rollup-radar";
   const dry = h("input", { type: "checkbox", id: "opt-dry" });
-  dry.checked = true;
+  dry.checked = !radar;
   const offline = h("input", { type: "checkbox", id: "opt-offline" });
   const provider = h("select", { id: "opt-provider" }, PROVIDERS.map(([v, t]) => h("option", { value: v, text: t })));
   const syncProvider = () => { provider.disabled = dry.checked; };
@@ -182,7 +189,8 @@ export async function render(ctx) {
       h("div", { class: "actions" }, exampleBtn, clearBtn, h("label", { class: "check" }, jsonMode, " edit as JSON"))),
     fieldBox, jsonWrap,
     h("fieldset", { class: "options" }, h("legend", { text: "Run options" }),
-      h("label", { class: "check" }, dry, " Dry run (mock provider, no model needed)"),
+      h("label", { class: "check" }, dry, radar ? " Dry run: mock only the summary paragraph (the scan, lookups and scores still run)"
+        : " Dry run (mock provider, no model needed; data steps still run)"),
       h("label", { class: "check" }, offline, " Offline (skip every network connector)"),
       h("label", { for: "opt-provider" }, "Provider ", provider),
       h("p", { class: "help", text: "Only local providers are offered here. Cloud providers are a command-line choice." })),
