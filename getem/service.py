@@ -263,10 +263,23 @@ def watch(method: str, *, offline: bool = False, data: Any = None, provider: str
         tool = _tool(method)
     except UnknownToolError as e:
         return _usage(str(e.args[0]))
+    notes: list[str] = []
     if data is None:
-        data = watch_mod.watch_input(tool.slug, _store())
-    return run_method(tool.slug, data, provider=provider, model=model, offline=offline,
-                      dry_run=dry_run, surface=surface)
+        data, origin = watch_mod.resolve_input(tool.slug, _store(), offline=bool(offline))
+        if origin == "example":
+            notes.append("SAMPLE DATA: no watch input is saved, so this run used the method's bundled example, "
+                         "not live data" + (" (run without --offline to follow the live feed)" if offline else ""))
+    if isinstance(data, dict) and data.get("feed_date"):
+        notes.append(f"the watch input pins feed_date={data['feed_date']}: every run scans that same day. "
+                     "Remove feed_date to follow the daily feed")
+    r = run_method(tool.slug, data, provider=provider, model=model, offline=offline,
+                   dry_run=dry_run, surface=surface)
+    r["warnings"] = notes + r["warnings"]
+    unsaved = [w for w in r["warnings"] if w.startswith("run was not saved")]
+    if unsaved and r["ok"]:
+        # a scheduled run that left no record did not do its job
+        return envelope("error", r["data"], unsaved, [w for w in r["warnings"] if w not in unsaved])
+    return r
 
 
 def set_watch_input(method: str, data: Any, surface: str = "python") -> dict[str, Any]:

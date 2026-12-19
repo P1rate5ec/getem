@@ -29,7 +29,7 @@ Research verdict: **Useful with caveats**. The data sources are free and the sig
 ```bash
 getem example pe-rollup-radar > in.json        # worked example (the bundled 2026-12-17 sample list)
 getem run pe-rollup-radar -i in.json --offline --out out/  # writes .md, .json and .csv; provider auto: local Ollama if running, else a mock dry run
-getem watch pe-rollup-radar --offline          # one stored radar run (schedule it daily); drop --offline for the live feed
+getem watch pe-rollup-radar --offline          # demo on the bundled sample; schedule it WITHOUT --offline to follow the live feed (exit 5 = feed or a source was down)
 getem history pe-rollup-radar --weeks 8        # runs, top signals and trades by ISO week
 getem signals pe-rollup-radar --format csv     # the running sheet
 getem outcome <signal_id> confirmed --note "press release"   # or: false

@@ -24,7 +24,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from . import ConnectorUnavailable, _now, connector
-from ..core.env import flag, getenv
+from ..core.env import flag, getenv, home
 from ..core.http import HTTPError, cache_dir, probe, request
 
 NRD_URL = "https://www.whoisds.com/whois-database/newly-registered-domains/{token}/nrd"
@@ -132,18 +132,24 @@ def parse_nrd_zip(raw: bytes) -> list[str]:
     return parse_nrd_text(data.decode("utf-8", "replace"))
 
 
+def feed_archive_dir():
+    """Where each day's raw name list is kept. Not a cache: nothing here expires."""
+    return home() / "feeds" / "nrd"
+
+
 @connector
 def nrd_feed(date: Any = None, **_: Any) -> list[dict[str, Any]]:  # noqa: A002 (name used by callers)
     """WhoisDS free daily newly-registered-domain list for one day (default: yesterday, UTC).
     Returns one record: {feed_date, domains, count, source, source_url, retrieved_at, cached}.
-    The download is kept in <cache dir>/nrd_feed/<date>.txt, so a day is fetched once."""
+    Every day's list is kept for good in <GETEM_HOME>/feeds/nrd/<date>.txt: a day is
+    fetched once, and a kept day can be re-scored later (the free list only goes back a few days)."""
     day = _day(date) if date else datetime.now(timezone.utc).date() - timedelta(days=1)
     if day is None:
         raise ConnectorUnavailable(f"feed date must be YYYY-MM-DD, got {date!r}")
     if day > datetime.now(timezone.utc).date():
         raise ConnectorUnavailable(f"feed date {day} is in the future")
     url = nrd_url(day.isoformat())
-    path = cache_dir() / "nrd_feed" / f"{day.isoformat()}.txt"
+    path = feed_archive_dir() / f"{day.isoformat()}.txt"
     base = {"feed_date": day.isoformat(), "source": "nrd_feed", "source_url": url}
     if not flag("GETEM_NO_CACHE"):
         try:

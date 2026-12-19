@@ -54,6 +54,9 @@ def _by_domain(rows: Any) -> dict[str, list[dict[str, Any]]]:
     return out
 
 
+OPTIONAL_SOURCES = frozenset({"cert_transparency"})
+
+
 class PeRollupRadarTool(Tool):
     spec = ToolSpec(
         slug='pe-rollup-radar',
@@ -216,6 +219,18 @@ class PeRollupRadarTool(Tool):
     )
 
     # -- helpers ---------------------------------------------------------------------------
+    def watch_input(self, offline: bool) -> dict[str, Any] | None:
+        """A scheduled run follows the live feed: no pinned day, no stand-in file. Offline,
+        the bundled sample is used (None = the example) and the run says it is a sample."""
+        if offline:
+            return None
+        from ..service import example_input
+        data = dict(example_input(self.slug)["data"] or {})
+        data.pop("feed_date", None)
+        data.pop("nrd_file", None)
+        data["source"] = "feed"
+        return data
+
     def _offline(self) -> bool:
         return bool(getattr(getattr(self, "run_options", None), "offline", False))
 
@@ -231,9 +246,10 @@ class PeRollupRadarTool(Tool):
             return out
         notes: list[str] = []
 
-        def done(names: list[str], source: str, url: str | None, when: str, feed_day: str, note: str) -> dict[str, Any]:
+        def done(names: list[str], source: str, url: str | None, when: str, feed_day: str, note: str,
+                 status: str = "ok") -> dict[str, Any]:
             ctx[_FEED_KEY] = names
-            out.update(status="ok", source=source, source_url=url, feed_date=feed_day, retrieved_at=when,
+            out.update(status=status, source=source, source_url=url, feed_date=feed_day, retrieved_at=when,
                        total=len(names), note=" ".join(notes + [note]).strip())
             return out
 
@@ -244,6 +260,7 @@ class PeRollupRadarTool(Tool):
                         "Names came from the 'domains' input." + ("" if day else " No feed_date given, so today's date is used."))
 
         source, nrd_file, offline = ctx.get("source") or "auto", ctx.get("nrd_file"), self._offline()
+        live_failed = False
         if source in ("auto", "feed"):
             if offline:
                 notes.append("Live feed skipped (offline).")
@@ -254,7 +271,8 @@ class PeRollupRadarTool(Tool):
                     return done(rec["domains"], "nrd_feed", rec["source_url"], rec["retrieved_at"], rec["feed_date"],
                                 "Live WhoisDS list" + (" (from today's cache)." if rec.get("cached") else "."))
                 except Exception as e:  # network or feed trouble: fall back, never crash
-                    notes.append(f"Live feed not available ({type(e).__name__}: {str(e)[:160]}).")
+                    live_failed = True
+                    notes.append(f"LIVE FEED FAILED ({type(e).__name__}: {str(e)[:160]}).")
         if source in ("auto", "file"):
             if not nrd_file:
                 notes.append("No nrd_file was given.")
@@ -271,6 +289,11 @@ class PeRollupRadarTool(Tool):
                         m = re.search(r"\d{4}-\d{2}-\d{2}", path.name)
                         file_day = R.parse_day(m.group(0)) if m else None
                         feed_day = day or file_day or datetime.now(timezone.utc).date()
+                        if names and live_failed:
+                            # never pass a stand-in list off as today's feed
+                            return done(names, "fixture", str(nrd_file), _now(), feed_day.isoformat(),
+                                        f"Used the local list dated {feed_day.isoformat()} ({where}) instead. "
+                                        "These are not the live feed's names.", status="degraded")
                         if names:
                             return done(names, "fixture", str(nrd_file), _now(), feed_day.isoformat(),
                                         f"Local list ({where}).")
@@ -308,6 +331,7 @@ class PeRollupRadarTool(Tool):
         filings_in = [f for f in ctx.get("form_d_filings") or [] if isinstance(f, dict)]
         broken: dict[str, str] = {}   # connector -> why it is switched off for the rest of this run
         fails: dict[str, int] = {}
+        down: dict[str, str] = {}     # connector -> first reason it could not answer in this run
         lookups = 0
 
         def live(name: str, n: int, **params: Any) -> tuple[list[dict[str, Any]] | None, str]:
@@ -329,9 +353,11 @@ class PeRollupRadarTool(Tool):
                 return data, ""
             except ConnectorUnavailable as e:
                 broken[name] = f"not checked ({name} unavailable: {str(e)[:200]})"
+                down.setdefault(name, f"unavailable: {str(e)[:160]}")
             except Exception as e:  # network or API failure: missing evidence, not a crash
                 fails[name] = fails.get(name, 0) + 1
                 note = f"not checked ({name} failed: {type(e).__name__}: {str(e)[:160]})"
+                down.setdefault(name, f"failed: {type(e).__name__}: {str(e)[:120]}")
                 if fails[name] >= 2:
                     broken[name] = f"not checked ({name} failed twice earlier in this run)"
                 return None, note
@@ -397,8 +423,18 @@ class PeRollupRadarTool(Tool):
                                   "source": "input", "source_url": p.get("source_url") or None, "retrieved_at": _now()}
                                  for p in pe_in.get(d, [])]
             records.append(rec)
-        return {"names": len(records), "live_lookups": lookups, "offline": offline, "check_limit": limit,
-                "switched_off": dict(sorted(broken.items())), "records": records}
+        out: dict[str, Any] = {"status": "ok", "note": "", "names": len(records), "live_lookups": lookups,
+                               "offline": offline, "check_limit": limit,
+                               "switched_off": dict(sorted(broken.items())),
+                               "sources_down": dict(sorted(down.items())), "records": records}
+        # Certificates are an optional extra; any other source that could not answer means the
+        # scores below rest on less evidence than asked for, and the run must say so.
+        required_down = {k: v for k, v in down.items() if k not in OPTIONAL_SOURCES}
+        if required_down:
+            out["status"] = "degraded"
+            out["note"] = ("SOURCES DOWN, scores rest on less evidence: "
+                           + "; ".join(f"{k} ({v})" for k, v in sorted(required_down.items())))
+        return out
 
     # -- step 4: score and publish -----------------------------------------------------------------
     def analyze_radar(self, ctx: dict[str, Any]) -> dict[str, Any]:
@@ -470,7 +506,7 @@ class PeRollupRadarTool(Tool):
     # -- step 5: compact table -----------------------------------------------------------------------
     def analyze_shortlist(self, ctx: dict[str, Any]) -> dict[str, Any]:
         radar = ctx.get("radar") or {}
-        if radar.get("feed_status") != "ok":
+        if radar.get("feed_status") not in ("ok", "degraded"):
             return {}   # no feed: the summary step is skipped instead of letting a model guess
         rows = [{"domain": s["key"], "trade": s["trade"], "score": s["score"], "registered": s["registered"],
                  "site": s["site"], "form_d": s["form_d"],

@@ -220,6 +220,15 @@ def _cmd_watch(args) -> int:
         sig = sorted(_run_signals(rec), key=lambda s: -int(s.get("score") or 0))
         print(f"[{rec['status']}] {rec['method']} run {rec['run_id']} at {rec['started_at']}: "
               f"{rec['signals_stored']} signal(s) stored")
+        outs = {st["name"]: st.get("output") for st in rec["result"].get("steps", [])
+                if isinstance(st.get("output"), dict)}
+        feed, radar = outs.get("feed"), outs.get("radar") or {}
+        if feed is not None:
+            if feed.get("status") == "ok":
+                print(f"feed: {_dash(feed.get('source'))} for {_dash(feed.get('feed_date'))}, "
+                      f"{radar.get('scanned', feed.get('total', 0))} names scanned, {radar.get('flagged', 0)} flagged")
+            else:
+                print(f"feed: {str(feed.get('status')).upper()} — {feed.get('note')}")
         if sig:
             print(_table([[s.get("score"), s.get("key"), s.get("trade"), s.get("first_seen")] for s in sig[:15]],
                          ["SCORE", "KEY", "TRADE", "FIRST SEEN"]))

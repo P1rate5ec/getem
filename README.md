@@ -109,11 +109,12 @@ or brands, checks public records, and scores each name 1-10 in code.
 getem example pe-rollup-radar > in.json
 getem run pe-rollup-radar -i in.json --offline --out out/     # out/pe-rollup-radar.md, .json, .csv
 
-# 2. The daily radar: one stored run. Schedule this line with cron or a systemd timer.
-getem watch pe-rollup-radar --offline        # bundled sample
+# 2. The daily radar: one stored run of the latest feed day (yesterday, UTC).
+#    Schedule THIS line with cron or a systemd timer:
 getem watch pe-rollup-radar                  # live: WhoisDS list, RDAP, site check, certificates, SEC Form D
-getem watch pe-rollup-radar -i in.json --save    # save your own input for later watch runs
 getem watch pe-rollup-radar --every 24       # or keep one process running
+getem watch pe-rollup-radar --offline        # demo only: re-scans the bundled 2026-12-17 sample and says so
+getem watch pe-rollup-radar -i in.json --save    # save your own input for later watch runs (leave feed_date out)
 
 # 3. What has been seen
 getem history pe-rollup-radar --weeks 8      # runs, top signals, trades by ISO week with the change
@@ -124,6 +125,14 @@ getem signals pe-rollup-radar --min-score 6
 getem outcome sig_0d70153b66503ebb confirmed --note "press release"
 getem outcome sig_0d70153b66503ebb false --note "a single shop"
 ```
+
+The daily run never looks healthy when it is not. It exits 5 (partial) and prints the
+reason when the feed could not be fetched (`feed: MISSING`, nothing is scanned and the
+bundled sample is not used in its place) or when RDAP, the site check or the SEC lookup
+could not answer (`SOURCES DOWN`). It exits 1 when the run could not be saved. Exit 0
+means the feed was read and every required source answered. Each day's raw list is kept
+in `<GETEM_HOME>/feeds/nrd/<date>.txt`, because the free feed only goes back a few days.
+Missed days are not fetched again automatically yet.
 
 For live SEC lookups set `export GETEM_CONTACT="Your Name you@example.com"`. The SEC asks
 automated clients for a real name and email. getem refuses to call EDGAR without it and

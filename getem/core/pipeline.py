@@ -222,7 +222,16 @@ class Runner:
             return StepResult(step.name, "gather", "ok", self.ctx[step.from_input], source=f"input:{step.from_input}")
         hook = getattr(self.tool, f"gather_{step.name}", None)
         if callable(hook):
-            return StepResult(step.name, "gather", "ok", hook(self.ctx), source="hook")
+            out = hook(self.ctx)
+            # A hook that returns {"status": "missing" | "degraded", "note": ...} is believed:
+            # the step is not reported as ok, so the run ends partial instead of looking healthy.
+            st = out.get("status") if isinstance(out, dict) else None
+            if st in ("missing", "degraded"):
+                note = str(out.get("note") or "")
+                if st == "missing":
+                    self.missing[step.name] = note or "no data"
+                return StepResult(step.name, "gather", st, out, note=note, source="hook")
+            return StepResult(step.name, "gather", "ok", out, source="hook")
         notes = []
         if step.connector:
             if self.opts.offline:
@@ -387,6 +396,8 @@ def run_tool(tool: Tool, data: Any, llm: LLMProvider | None = None,
                 stop = True
             elif sr.status in ("missing", "skipped", "degraded", "flagged"):
                 status = "partial"
+                if sr.kind == "gather" and sr.source == "hook" and sr.note:
+                    res.warnings.append(f"step '{sr.name}' is {sr.status}: {sr.note}")
         if stop:
             for st in tool.spec.steps[len(res.steps):]:
                 res.steps.append(StepResult(st.name, st.kind, "skipped", None, "not run: an earlier step failed"))

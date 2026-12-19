@@ -77,6 +77,26 @@ Found by the new regression tests and fixed before the gate:
    queueing an approval. They are tagged `outreach` now, so all five outreach methods do.
 6. CSV cells with a formula behind a leading tab or carriage return are neutralised.
 
+## After the council review (2026-12-19)
+
+The LLM council found that the documented daily job was not trustworthy. Fixed:
+
+1. `getem watch pe-rollup-radar` no longer re-scans the bundled 2026-12-17 sample. With
+   no saved watch input it follows the live feed (latest day, no pinned date, no
+   stand-in file). `--offline` still uses the sample and now says "SAMPLE DATA". A saved
+   input that pins `feed_date` is called out on every run.
+2. A run whose feed failed is no longer `[ok]`. With the feed down nothing is scanned
+   and the run ends partial (exit 5) with `LIVE FEED FAILED`. `getem run` with
+   `source: auto` may still use a local file when the feed is down, but the step is
+   `degraded` and the run is partial. RDAP, site check or SEC lookups that could not
+   answer also make the run partial (`SOURCES DOWN`). Certificates stay optional.
+3. A watch run that could not be saved exits 1, and `--every` survives a crashing run.
+4. Each day's raw list is kept in `<GETEM_HOME>/feeds/nrd/` instead of the cache.
+
+Tests: 684 pass (9 new in `tests/test_daily_job.py`). Still open from the review:
+catch-up for missed days, the name filter, the score, Form D matching, and the rest.
+A live run on a machine with open network access has still not been done.
+
 ## Known limitations
 
 - **Live sources were not reachable from the build sandbox.** WhoisDS, Verisign RDAP,

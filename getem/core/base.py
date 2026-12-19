@@ -43,6 +43,12 @@ class Tool:
             errors.append(f"unknown input '{extra}' (known: {', '.join(sorted(known))})")
         return clean, errors
 
+    def watch_input(self, offline: bool) -> dict[str, Any] | None:
+        """The input a scheduled run ('getem watch') uses when the user saved none.
+        None means: use the bundled example. Radar methods override this so a daily
+        run follows the live feed instead of re-scanning the example's sample day."""
+        return None
+
     def example_input(self) -> dict[str, Any]:
         """A skeleton input file built from the spec."""
         skel: dict[str, Any] = {}

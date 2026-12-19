@@ -560,7 +560,10 @@ def test_auto_source_falls_back_to_the_file_when_the_feed_fails(monkeypatch):
     monkeypatch.setattr(rollup, "probe", lambda url, **kw: {"url": url, "status": None, "error": "URLError: down"})
     res = run_tool(registry.get(SLUG), example(), MockProvider(), RunOptions(offline=False))
     feed = steps(res)["feed"].output
-    assert res.status == "ok" and feed["source"] == "fixture" and "Live feed not available" in feed["note"]
+    # the stand-in list is used, but the run never looks healthy: partial, and it says why
+    assert res.status == "partial" and steps(res)["feed"].status == "degraded"
+    assert feed["source"] == "fixture" and "LIVE FEED FAILED" in feed["note"] and "not the live feed" in feed["note"]
+    assert any("LIVE FEED FAILED" in w for w in res.warnings)
     sig, = steps(res)["radar"].output["signals"]
     notes = {r["factor"]: r["detail"] for r in sig["reasons"]}
     assert sig["score"] == 3 and "rdap_lookup failed" in notes["registration"] and "GETEM_CONTACT is not set" in notes["form_d"]

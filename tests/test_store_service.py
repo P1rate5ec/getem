@@ -859,7 +859,7 @@ def test_stable_view_is_equal_for_equal_input_and_differs_otherwise():
 # -- watch ---------------------------------------------------------------------------------------------
 
 def test_watch_uses_the_bundled_example_until_an_input_is_saved():
-    assert watch_mod.watch_input(RADAR) == load(RADAR)
+    assert watch_mod.watch_input(RADAR, offline=True) == load(RADAR)
     r = is_envelope(service.watch(RADAR, offline=True, provider="mock"))
     assert r["data"]["surface"] == "watch" and [s["key"] for s in service.search_signals(RADAR)["data"]] == [
         "fremontelectriciangroup.com"]
@@ -878,7 +878,7 @@ def test_watch_uses_the_bundled_example_until_an_input_is_saved():
 def test_an_invalid_watch_input_is_not_saved():
     r = is_envelope(service.set_watch_input(RADAR, {"domains": ["a.com"], "bogus": 1}))
     assert r["status"] == "invalid" and r["exit_code"] == 4 and r["data"] is None and len(r["errors"]) == 2
-    assert Store().get_setting(f"watch:{RADAR}") is None and watch_mod.watch_input(RADAR) == load(RADAR)
+    assert Store().get_setting(f"watch:{RADAR}") is None and watch_mod.watch_input(RADAR, offline=True) == load(RADAR)
 
 
 def test_a_saved_watch_input_is_still_compliance_checked_on_every_run():
