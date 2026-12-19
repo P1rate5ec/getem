@@ -389,6 +389,18 @@ class Handler(BaseHTTPRequestHandler):
             return self._result(service.list_approvals(q.get("status") or None))
         if path == "/api/doctor":
             return self._result(service.doctor())
+        if path == "/api/brief":
+            return self._brief(q)
+        if path == "/api/scoreboard":
+            return self._result(service.scoreboard(q.get("method") or "pe-rollup-radar"))
+        if path == "/api/ledger":
+            return self._result(service.feed_ledger(q.get("method") or "pe-rollup-radar",
+                                                    lookback=_int_arg(q, "lookback", 0, 0, 30) or None))
+        if path == "/api/signals/export":
+            return self._signals_export(q)
+        m = re.fullmatch(r"/api/signals/([A-Za-z0-9_]{1,64})/history", path)
+        if m:
+            return self._result(service.signal_history(m.group(1)))
         for prefix, fn in (("/api/methods/", service.describe_method), ("/api/example/", service.example_input),
                            ("/api/playbook/", service.get_playbook), ("/api/runs/", service.get_run)):
             seg = self._one(path, prefix)
@@ -411,6 +423,38 @@ class Handler(BaseHTTPRequestHandler):
         if fmt != "json":
             raise _Reply(422, _refusal("format must be json or csv"))
         self._result(service.search_signals(method, **filters))
+
+    def _brief(self, q: dict[str, str]) -> None:
+        """GET /api/brief?week=2026-W51&top=10&people=1&format=json|md. format=md answers the
+        Markdown file itself (a download); json the usual envelope with data.markdown."""
+        fmt = (q.get("format") or "json").lower()
+        if fmt not in ("json", "md"):
+            raise _Reply(422, _refusal("format must be json or md"))
+        r = service.weekly_brief(q.get("method") or "pe-rollup-radar", week=q.get("week") or None,
+                                 top=_int_arg(q, "top", 10, 1, 100), include_people=_flag_arg(q, "people"))
+        if fmt == "md" and r["ok"]:
+            name = f"getem-brief-{r['data']['week']}.md"   # the week is validated: digits, '-' and 'W'
+            return self._send(200, r["data"]["markdown"].encode("utf-8"), "text/markdown; charset=utf-8",
+                              {"Content-Disposition": f'attachment; filename="{name}"'})
+        self._result(r)
+
+    def _signals_export(self, q: dict[str, str]) -> None:
+        """GET /api/signals/export?format=json|csv plus the /api/signals filters: the fixed,
+        versioned export layout (up to 1000 signals)."""
+        filters = {"q": q.get("q") or None, "trade": q.get("trade") or None,
+                   "min_score": q.get("min_score") or None, "outcome": q.get("outcome") or None,
+                   "limit": q.get("limit") or 1000}
+        method = q.get("method") or None
+        fmt = (q.get("format") or "json").lower()
+        if fmt == "csv":
+            r = service.signals_csv(method, **filters)
+            if r["ok"]:
+                return self._send(200, r["data"]["csv"].encode("utf-8"), "text/csv; charset=utf-8",
+                                  {"Content-Disposition": 'attachment; filename="getem-signals-export.csv"'})
+            return self._result(r)
+        if fmt != "json":
+            raise _Reply(422, _refusal("format must be json or csv"))
+        self._result(service.signals_export(method, **filters))
 
     def _page(self) -> None:
         """The page shell, for a logged-in browser only. It carries the session's CSRF
@@ -474,10 +518,20 @@ class Handler(BaseHTTPRequestHandler):
                              offline=_bool_field(body, "offline"), dry_run=_bool_field(body, "dry_run"),
                              surface=self._surface())
         if path == "/api/outcome":
-            body = self._json_object({"signal_id", "outcome", "note"})
+            body = self._json_object({"signal_id", "outcome", "note", "confirmed_on", "proof_url"})
             return self._result(service.record_outcome(
                 _str_field(body, "signal_id", required=True), _str_field(body, "outcome", required=True),
-                _str_field(body, "note"), surface=self._surface()))
+                _str_field(body, "note"), surface=self._surface(),
+                confirmed_on=_str_field(body, "confirmed_on"), proof_url=_str_field(body, "proof_url")))
+        if path == "/api/recheck":
+            body = self._json_object({"method", "limit", "offline"})
+            limit = body.get("limit", 25)
+            if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 200:
+                raise _Reply(422, _refusal("limit must be a whole number from 1 to 200"))
+            return self._result(service.recheck_form_d(_str_field(body, "method") or "pe-rollup-radar", limit=limit,
+                                                       offline=_bool_field(body, "offline"), surface=self._surface()))
+        if path == "/api/replay":
+            return self._replay(self._json_object({"method", "source", "provider", "dry_run"}))
         seg = self._one(path, "/api/approvals/")
         if seg is not None:
             body = self._json_object({"decision", "note"})
@@ -487,6 +541,24 @@ class Handler(BaseHTTPRequestHandler):
         if seg is not None:
             return self._webhook(seg, q)
         raise _Reply(404, _refusal("no such route"))
+
+    def _replay(self, body: dict[str, Any]) -> None:
+        """POST /api/replay {source: 'YYYY-MM-DD' | 'FIRST..LAST' | 'all', method?, provider?, dry_run?}.
+        Only days already kept in the feed archive: a file path is never taken over HTTP, so this
+        route cannot read other files on the machine. Providers as on POST /api/run."""
+        source = (_str_field(body, "source", required=True) or "").strip()
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}(\.\.\d{4}-\d{2}-\d{2})?|all", source):
+            raise _Reply(422, _refusal("source must be a kept feed day (YYYY-MM-DD), a range FIRST..LAST or 'all'"))
+        provider, dry_run, surface = _str_field(body, "provider"), _bool_field(body, "dry_run"), self._surface()
+        notes: list[str] = []
+        if surface == "web":
+            provider, notes, err = local_provider(provider, dry_run)
+            if err:
+                raise _Reply(422, _refusal(err))
+        r = service.replay(_str_field(body, "method") or "pe-rollup-radar", source, provider=provider or None,
+                           dry_run=dry_run, surface=surface)
+        r["warnings"] = notes + list(r.get("warnings") or [])
+        self._result(r)
 
     def _run(self, method: str, data: Any, *, provider: str | None, model: str | None, offline: bool,
              dry_run: bool, surface: str) -> None:

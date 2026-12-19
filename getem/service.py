@@ -374,6 +374,43 @@ def scoreboard(method: str | None = "pe-rollup-radar") -> dict[str, Any]:
     return envelope("ok", data, warnings=warnings)
 
 
+# -- weekly brief -------------------------------------------------------------------------------
+
+def weekly_brief(method: str = "pe-rollup-radar", *, week: str | None = None, top: int = 10,
+                 include_people: bool = False) -> dict[str, Any]:
+    """The one-page weekly brief (getem/brief.py), built in code from the store: data plus
+    data["markdown"]. week is an ISO week like '2026-W51' (default: the week of yesterday,
+    UTC). Related-person names from public Form Ds are left out unless include_people.
+    An empty week is an ok brief that says nothing was flagged."""
+    from . import brief
+    from .core.compliance import scan_output
+    try:
+        method = _tool(method).slug
+    except UnknownToolError as e:
+        return _usage(str(e.args[0]))
+    try:
+        top = int(top)
+    except (TypeError, ValueError):
+        return _usage("top must be a whole number")
+    if not 1 <= top <= brief.MAX_TOP:
+        return _usage(f"top must be between 1 and {brief.MAX_TOP}")
+    try:
+        data = brief.build(_store(), method, week, top=top, include_people=bool(include_people),
+                           scoreboard=scoreboard(method)["data"])
+    except ValueError as e:
+        return _usage(str(e))
+    data["markdown"] = brief.to_markdown(data)
+    data["output_scan"] = scan_output(data["markdown"], financial=True)
+    warnings = [f"output check: {f}" for f in data["output_scan"]]
+    cov = data["coverage"]
+    if cov["gaps"] or cov["not_recorded"]:
+        warnings.append(f"{data['week']} is missing feed days: "
+                        + ", ".join(sorted(cov["gaps"] + cov["not_recorded"])))
+    if include_people:
+        warnings.append("related-person names from public Form D filings are included: handle the brief with care")
+    return envelope("ok", data, warnings=warnings)
+
+
 # -- watch ------------------------------------------------------------------------------
 
 def watch(method: str, *, offline: bool = False, data: Any = None, provider: str | None = None,

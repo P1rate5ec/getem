@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from enum import IntEnum
 from pathlib import Path
@@ -343,8 +344,13 @@ def _cmd_signals(args) -> int:
             return _fail(r)
         print(_json(r["data"]))
         return 0
+    if args.export:
+        return _export_signals(args)
+    if args.out:
+        _err("-o/--out goes with --export csv|json")
+        return Exit.USAGE
     r = service.search_signals(args.method, q=args.query, trade=args.trade, min_score=args.min_score,
-                               outcome=args.outcome, limit=args.limit)
+                               outcome=args.outcome, limit=args.limit or 50)
     if not r["ok"]:
         return _fail(r)
     if args.format == "json":
@@ -357,6 +363,64 @@ def _cmd_signals(args) -> int:
     else:
         print("— no signals")
     return 0
+
+
+def _write_or_print(text: str, out: str | None) -> bool:
+    """Print text, or write it to a file. False (with an error) when the file cannot be written."""
+    if not out:
+        print(text, end="" if text.endswith("\n") else "\n")
+        return True
+    try:
+        Path(out).write_text(text, encoding="utf-8")
+    except OSError as e:
+        _err(f"cannot write {out}: {e.strerror or e}")
+        return False
+    print(f"wrote {out}", file=sys.stderr)
+    return True
+
+
+def _export_signals(args) -> int:
+    """getem signals --export csv|json: the fixed, versioned export layout (all matching
+    signals up to 1000 unless --limit says otherwise)."""
+    filters = dict(q=args.query, trade=args.trade, min_score=args.min_score, outcome=args.outcome,
+                   limit=args.limit or 1000)
+    if args.export == "csv":
+        r = service.signals_csv(args.method, **filters)
+        text = r["data"]["csv"] if r["ok"] else None
+    else:
+        r = service.signals_export(args.method, **filters)
+        text = _json(r["data"]) + "\n" if r["ok"] else None
+    if text is None:
+        return _fail(r)
+    if not _write_or_print(text, args.out):
+        return Exit.ERROR
+    _notes(r)
+    return int(r["exit_code"])
+
+
+def _cmd_brief(args) -> int:
+    r = service.weekly_brief(args.method, week=args.week, top=args.top, include_people=args.include_people)
+    if not r["ok"]:
+        return _fail(r)
+    text = r["data"]["markdown"] if args.format == "md" else _json(r["data"]) + "\n"
+    if not _write_or_print(text, args.out):
+        return Exit.ERROR
+    _notes(r)
+    return int(r["exit_code"])
+
+
+def _cmd_scoreboard(args) -> int:
+    from . import brief
+    r = service.scoreboard(args.method)
+    if not r["ok"]:
+        return _fail(r)
+    if args.json:
+        print(_json(r["data"]))
+        return int(r["exit_code"])
+    print(f"Scoreboard for {r['data']['method'] or 'all methods'}")
+    print(re.sub(r"\\(.)", r"\1", "\n".join(brief.scoreboard_md(r["data"]))))  # drop Markdown escapes
+    _notes(r)
+    return int(r["exit_code"])
 
 
 def _cmd_outcome(args) -> int:
@@ -565,11 +629,29 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--trade")
     a.add_argument("--min-score", type=int)
     a.add_argument("--outcome", choices=["pending", "confirmed", "false"])
-    a.add_argument("--limit", type=int, default=50)
+    a.add_argument("--limit", type=int, default=None, help="most signals to list (default 50; with --export 1000)")
     a.add_argument("--format", choices=["table", "json", "csv"], default="table")
+    a.add_argument("--export", choices=["csv", "json"],
+                   help="the fixed, versioned export layout (CSV columns / JSON {layout_version, fields, signals})")
+    a.add_argument("-o", "--out", metavar="FILE", help="with --export: write to FILE instead of printing")
     a.add_argument("--history", metavar="SIGNAL_ID",
                    help="print one signal with its score history and outcome history (JSON)")
     a.set_defaults(fn=_cmd_signals)
+
+    a = sub.add_parser("brief", help="the one-page weekly brief (Markdown or JSON), built from the store")
+    a.add_argument("method", nargs="?", default="pe-rollup-radar")
+    a.add_argument("--week", metavar="YYYY-Www", help="ISO week, e.g. 2026-W51 (default: the week of yesterday, UTC)")
+    a.add_argument("--format", choices=["md", "json"], default="md")
+    a.add_argument("-o", "--out", metavar="FILE", help="write the brief to FILE instead of printing it")
+    a.add_argument("--top", type=int, default=10, help="most new names and filing-first finds to list (1-100)")
+    a.add_argument("--include-people", action="store_true",
+                   help="also print related-person names from public Form D filings (left out by default)")
+    a.set_defaults(fn=_cmd_brief)
+
+    a = sub.add_parser("scoreboard", help="how the radar's calls turned out: counts, lead times, hit rate")
+    a.add_argument("method", nargs="?", default="pe-rollup-radar")
+    a.add_argument("--json", action="store_true")
+    a.set_defaults(fn=_cmd_scoreboard)
 
     a = sub.add_parser("outcome", help="record what happened to a signal")
     a.add_argument("signal_id")

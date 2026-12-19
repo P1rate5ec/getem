@@ -5,7 +5,8 @@
 
 import { h, safeUrl } from "/static/core.js";
 
-const INLINE = /(`+)([\s\S]*?)\1|\*\*([\s\S]+?)\*\*|\[([^\]]+)\]\(([^)\s]+)\)|(?<![A-Za-z0-9_])_([^_\s][^_]*)_(?![A-Za-z0-9_])|\*([^*\s][^*]*)\*/g;
+// The last alternative is a CommonMark backslash escape (\* \_ \< ...): the character shows as itself.
+const INLINE = /(`+)([\s\S]*?)\1|\*\*([\s\S]+?)\*\*|\[([^\]]+)\]\(([^)\s]+)\)|(?<![A-Za-z0-9_])_([^_\s][^_]*)_(?![A-Za-z0-9_])|\*([^*\s][^*]*)\*|\\([!-\/:-@[-`{-~])/g;
 
 export function inline(text, depth = 0) {
   const out = [];
@@ -22,6 +23,7 @@ export function inline(text, depth = 0) {
         : m[0]);
     } else if (m[6] !== undefined) out.push(h("em", null, inline(m[6], depth + 1)));
     else if (m[7] !== undefined) out.push(h("em", null, inline(m[7], depth + 1)));
+    else if (m[8] !== undefined) out.push(m[8]);
     last = m.index + m[0].length;
   }
   if (last < src.length) out.push(src.slice(last));
