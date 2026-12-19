@@ -435,14 +435,14 @@ def test_readme_auth_and_network_sections_are_current():
     assert "OpenStreetMap User-Agent" not in text   # GETEM_CONTACT goes to sec.gov only now
 
 
-def test_build_report_has_the_gap_closing_section_and_the_gate_placeholder():
+def test_build_report_has_the_gap_closing_section_and_the_gate_output():
     text = (ROOT / "docs" / "BUILD_REPORT.md").read_text(encoding="utf-8")
     sec = text.split("## Gap closing (2026-12-19)", 1)[1].split("## First build (history)", 1)[0]
     rows = re.findall(r"^\| (\d+) \|", sec.split("### The owner's plan additions", 1)[0], re.M)
     assert [int(n) for n in rows] == list(range(1, 20))
     plan = re.findall(r"^\| (\d) \|", sec.split("### The owner's plan additions", 1)[1], re.M)
     assert [int(n) for n in plan] == list(range(1, 9))
-    assert "LEAD: paste the final gate run here" in sec and "LICENSE" in sec
+    assert "GATE PASSED" in sec and "LICENSE" in sec
     assert "## After the council review (2026-12-19)" in text   # the history is kept
 
 
