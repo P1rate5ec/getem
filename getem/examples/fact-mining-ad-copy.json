@@ -1,0 +1,14 @@
+{
+  "product": "Example Coffee Grinder",
+  "audience": "home espresso beginners",
+  "source_texts": [
+    {
+      "text": "Review: it grinds 18 g in 9 seconds and I measured retention under 0.1 g.",
+      "source_url": "https://example.com/r1"
+    },
+    {
+      "text": "Founder: the burrs are made in the same factory as our commercial line.",
+      "source_url": "https://example.com/i1"
+    }
+  ]
+}

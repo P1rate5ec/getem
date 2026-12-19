@@ -1,0 +1,42 @@
+{
+  "_about": "Settings for one Activepieces 'HTTP: Send request' step that calls getem. This is a description of the step's fields, not a flow export you can import: build the flow in the UI (trigger: Schedule, then this step, then a Branch on the status).",
+  "trigger": {
+    "piece": "Schedule",
+    "trigger": "Every day",
+    "hour_of_the_day": 7
+  },
+  "step": {
+    "piece": "HTTP",
+    "action": "Send request",
+    "method": "POST",
+    "url": "http://host.docker.internal:8765/webhook/government-bid-arbitrage",
+    "headers": {
+      "Authorization": "Bearer {{connections.getem_token}}",
+      "Content-Type": "application/json",
+      "Host": "127.0.0.1:8765"
+    },
+    "body_type": "JSON",
+    "body": {
+      "input": {
+        "product_keywords": ["janitorial supplies"],
+        "jurisdiction": "CA",
+        "registered_on_portal": false
+      },
+      "offline": false,
+      "dry_run": false
+    },
+    "timeout_seconds": 600,
+    "on_failure": "Continue (do not retry): 400 means invalid input and 403 means a compliance check blocked the run. Both carry getem's result envelope for a person to read."
+  },
+  "branch": {
+    "ok": "{{step.body.status}} equals ok",
+    "partial": "{{step.body.status}} equals partial (some data was missing: the envelope's data.result.steps say which)",
+    "otherwise": "blocked, invalid or error: notify a person, do not retry"
+  },
+  "_notes": [
+    "The bundled Activepieces runs in Docker, so 127.0.0.1 inside it is the container, not your machine. The URL above only works after you add the host-side forward described in integrations/README.md ('Reaching getem from a container', option 3).",
+    "getem rejects a Host header that is not loopback, hence the explicit Host header. Whether this Activepieces version lets a step override Host, or blocks private addresses, was not verified. If it does not work, run the flow from a tool on the host instead (option 1).",
+    "Store the token as a connection or flow variable. Do not type it into the step.",
+    "getem never sends messages. For outreach methods the run leaves drafts in getem's approval queue; a later step may tell you they are waiting."
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "acknowledge_not_advice": true,
+  "source": "auto",
+  "nrd_file": "fixtures/rollup-radar/nrd-2026-12-17-sample.txt",
+  "feed_date": "2026-12-17"
+}

@@ -1,0 +1,22 @@
+{
+  "closed_business": {
+    "name": "Example Coffee (King St)",
+    "category": "cafe",
+    "address": "100 King St W",
+    "closed_date": "2026-11-20",
+    "source_url": "https://example.com/news"
+  },
+  "nearby_competitors": [
+    {
+      "name": "Bean There",
+      "address": "120 King St W",
+      "distance_m": 150
+    },
+    {
+      "name": "Daily Grind",
+      "address": "300 Queen St",
+      "distance_m": 600
+    }
+  ],
+  "your_service": "Local paid-social campaigns for cafes"
+}

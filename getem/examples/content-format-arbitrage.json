@@ -1,0 +1,20 @@
+{
+  "niche": "3D printing",
+  "format_stats": [
+    {
+      "format": "timelapse + voiceover",
+      "demand": 42000,
+      "supply": 30
+    },
+    {
+      "format": "failed print autopsy",
+      "demand": 38000,
+      "supply": 6
+    },
+    {
+      "format": "unboxing",
+      "demand": 9000,
+      "supply": 50
+    }
+  ]
+}

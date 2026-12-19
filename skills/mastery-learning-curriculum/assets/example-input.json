@@ -1,0 +1,15 @@
+{
+  "goal": "Design and print multi-colour functional parts on a Bambu X1",
+  "hours_per_week": 4.0,
+  "pass_mark_pct": 80,
+  "saved_items": [
+    {
+      "title": "AMS colour tips",
+      "text": "Use purge towers and flush volumes to avoid colour bleed in multicolour prints"
+    },
+    {
+      "title": "Tolerances",
+      "text": "Print-in-place hinges need 0.3 mm clearance on most printers"
+    }
+  ]
+}

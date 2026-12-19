@@ -1,0 +1,10 @@
+{
+  "guest": "Example Chef",
+  "show": "Maker Talk podcast, 20k listeners into DIY and 3D printing",
+  "public_interviews": [
+    {
+      "text": "I've always wanted to 3D print my own cookie cutters and moulds.",
+      "source_url": "https://example.com/int1"
+    }
+  ]
+}

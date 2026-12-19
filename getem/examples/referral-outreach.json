@@ -1,0 +1,20 @@
+{
+  "target_role": "Embedded firmware engineer",
+  "target_companies": [
+    "Example Robotics"
+  ],
+  "your_background": "SDR and firmware hobbyist, 3D printing, Python.",
+  "connections": [
+    {
+      "name": "Sam Lee",
+      "company": "Example Robotics",
+      "title": "Engineering Manager",
+      "notes": "met at hackathon"
+    },
+    {
+      "name": "Ana Ruiz",
+      "company": "Other Co",
+      "title": "Recruiter"
+    }
+  ]
+}

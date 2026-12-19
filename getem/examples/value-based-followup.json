@@ -1,0 +1,24 @@
+{
+  "jurisdiction": "CA",
+  "max_per_contact_per_month": 2,
+  "contacts": [
+    {
+      "name": "Priya",
+      "email": "priya@example.com",
+      "interests": [
+        "multicolour printing"
+      ],
+      "last_contact": "2026-06-01",
+      "consent": "implied",
+      "consent_basis": "purchase",
+      "consent_date": "2026-06-01"
+    }
+  ],
+  "new_content": [
+    {
+      "title": "How we print 4-colour logos without bleed",
+      "url": "https://example.com/blog/4colour",
+      "topic": "multicolour printing"
+    }
+  ]
+}

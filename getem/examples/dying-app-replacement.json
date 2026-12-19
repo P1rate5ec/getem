@@ -1,0 +1,17 @@
+{
+  "product_name": "ExampleBudget (shutting down March 2027)",
+  "shutdown_evidence": [
+    "https://example.com/blog/sunset"
+  ],
+  "community_posts": [
+    {
+      "text": "I need bank sync and CSV export before it shuts down",
+      "source_url": "https://example.com/forum/1"
+    },
+    {
+      "text": "What replaces the budget categories and bank sync?",
+      "source_url": "https://example.com/forum/2"
+    }
+  ],
+  "your_strengths": "Fast web app development, CSV import"
+}

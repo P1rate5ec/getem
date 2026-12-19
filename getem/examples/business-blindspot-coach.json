@@ -1,0 +1,13 @@
+{
+  "business_summary": "Two-person 3D printing service selling custom multicolour parts online.",
+  "data_redacted": true,
+  "metrics": {
+    "monthly_revenue": 4200,
+    "repeat_customer_pct": 18,
+    "avg_order": 65,
+    "failed_print_rate_pct": 9
+  },
+  "known_problems": [
+    "Slow quoting"
+  ]
+}

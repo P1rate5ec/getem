@@ -1,0 +1,34 @@
+{
+  "jurisdiction": "CA",
+  "segments": [
+    {
+      "segment": "pricing-viewers",
+      "pages": [
+        "/pricing"
+      ],
+      "events": [
+        "viewed_pricing"
+      ]
+    },
+    {
+      "segment": "docs-readers",
+      "pages": [
+        "/docs"
+      ]
+    }
+  ],
+  "contacts": [
+    {
+      "email": "jane@example.com",
+      "segment": "pricing-viewers",
+      "consent": "express",
+      "consent_date": "2026-10-01"
+    }
+  ],
+  "sender": {
+    "name": "Bobby",
+    "business": "Example Prints",
+    "mailing_address": "123 Example St, Toronto ON",
+    "unsubscribe_url": "https://example.com/unsub"
+  }
+}

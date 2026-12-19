@@ -1,0 +1,22 @@
+{
+  "niche": "HVAC",
+  "area": "Hamilton, ON",
+  "channel": "postcard",
+  "jurisdiction": "CA",
+  "businesses": [
+    {
+      "name": "Example Heating",
+      "address": "1 Main St",
+      "website": "",
+      "rating": 4.7,
+      "reviews": 38
+    },
+    {
+      "name": "Cool Air Co",
+      "address": "2 King St",
+      "website": "https://coolair.example",
+      "rating": 4.2,
+      "reviews": 12
+    }
+  ]
+}

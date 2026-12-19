@@ -1,0 +1,41 @@
+{
+  "_note": "Canned test fixture written by hand in the shape of a Verisign RDAP answer (rdap.verisign.com/com/v1/domain/<name>). Not a capture of a live response. The registrant block is here on purpose: the parser must ignore it.",
+  "objectClassName": "domain",
+  "handle": "000000001_DOMAIN_COM-VRSN",
+  "ldhName": "FREMONTELECTRICIANGROUP.COM",
+  "links": [{"value": "https://rdap.verisign.com/com/v1/domain/FREMONTELECTRICIANGROUP.COM", "rel": "self", "href": "https://rdap.verisign.com/com/v1/domain/FREMONTELECTRICIANGROUP.COM", "type": "application/rdap+json"}],
+  "status": ["client transfer prohibited"],
+  "entities": [
+    {
+      "objectClassName": "entity",
+      "handle": "9999",
+      "roles": ["registrar"],
+      "publicIds": [{"type": "IANA Registrar ID", "identifier": "9999"}],
+      "vcardArray": ["vcard", [["version", {}, "text", "4.0"], ["fn", {}, "text", "Example Registrar, LLC"]]],
+      "entities": [
+        {
+          "objectClassName": "entity",
+          "roles": ["abuse"],
+          "vcardArray": ["vcard", [["version", {}, "text", "4.0"], ["fn", {}, "text", ""], ["tel", {"type": "voice"}, "uri", "tel:+1.5555550100"], ["email", {}, "text", "abuse@registrar.example"]]]
+        }
+      ]
+    },
+    {
+      "objectClassName": "entity",
+      "roles": ["registrant"],
+      "vcardArray": ["vcard", [["version", {}, "text", "4.0"], ["fn", {}, "text", "REDACTED FOR PRIVACY"], ["email", {}, "text", "someone@private.example"]]]
+    }
+  ],
+  "events": [
+    {"eventAction": "registration", "eventDate": "2026-12-16T18:22:05Z"},
+    {"eventAction": "expiration", "eventDate": "2027-12-16T18:22:05Z"},
+    {"eventAction": "last changed", "eventDate": "2026-12-16T18:22:06Z"},
+    {"eventAction": "last update of RDAP database", "eventDate": "2026-12-18T09:00:00Z"}
+  ],
+  "secureDNS": {"delegationSigned": false},
+  "nameservers": [
+    {"objectClassName": "nameserver", "ldhName": "NS1.EXAMPLE-DNS.NET"},
+    {"objectClassName": "nameserver", "ldhName": "NS2.EXAMPLE-DNS.NET"}
+  ],
+  "rdapConformance": ["rdap_level_0", "icann_rdap_technical_implementation_guide_0", "icann_rdap_response_profile_0"]
+}

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="getem-token" content="{{token}}">
+<meta name="getem-version" content="{{version}}">
+<title>getem</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">getem <span class="version">v{{version}}</span></div>
+    <nav id="nav" aria-label="Sections"></nav>
+    <p class="local-note">Runs on this computer only. getem never sends email or messages.</p>
+  </aside>
+  <main id="main" tabindex="-1">
+    <p class="muted">Loading…</p>
+    <noscript><p>This page needs JavaScript. The same data is available from the <code>getem</code> command line.</p></noscript>
+  </main>
+</div>
+<script type="module" src="/static/main.js"></script>
+</body>
+</html>

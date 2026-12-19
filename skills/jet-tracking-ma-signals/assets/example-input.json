@@ -1,0 +1,66 @@
+{
+  "watchlist": [
+    {
+      "company": "Example Corp",
+      "ticker": "EXMP",
+      "hq_airport": "KSJC",
+      "known_tail_numbers": [
+        "N123EX"
+      ]
+    }
+  ],
+  "flights": [
+    {
+      "tail": "N123EX",
+      "from": "KSJC",
+      "to": "KLAS",
+      "date": "2026-09-05"
+    },
+    {
+      "tail": "N123EX",
+      "from": "KSJC",
+      "to": "KLAS",
+      "date": "2026-09-19"
+    },
+    {
+      "tail": "N123EX",
+      "from": "KSJC",
+      "to": "KLAS",
+      "date": "2026-10-03"
+    },
+    {
+      "tail": "N123EX",
+      "from": "KSJC",
+      "to": "KLAS",
+      "date": "2026-10-17"
+    },
+    {
+      "tail": "N123EX",
+      "from": "KSJC",
+      "to": "KLAS",
+      "date": "2026-10-31"
+    },
+    {
+      "tail": "N123EX",
+      "from": "KSJC",
+      "to": "KBED",
+      "date": "2026-11-24"
+    },
+    {
+      "tail": "N123EX",
+      "from": "KBED",
+      "to": "KSJC",
+      "date": "2026-11-26"
+    },
+    {
+      "tail": "N123EX",
+      "from": "KSJC",
+      "to": "KBED",
+      "date": "2026-12-01"
+    }
+  ],
+  "acknowledge_not_advice": true,
+  "not_an_insider": true,
+  "baseline_days": 60,
+  "window_days": 14
+}

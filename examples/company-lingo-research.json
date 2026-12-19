@@ -1,0 +1,15 @@
+{
+  "company": "Example Logistics",
+  "team": "Fleet operations",
+  "your_offer": "Route-planning software for regional delivery fleets.",
+  "public_documents": [
+    {
+      "text": "Our fleet ops team owns dwell time reduction and first-attempt delivery rate across the lane network.",
+      "source_url": "https://example.com/careers/123"
+    },
+    {
+      "text": "We cut dwell time at cross-docks by re-sequencing lane assignments.",
+      "source_url": "https://example.com/blog/dwell"
+    }
+  ]
+}
