@@ -112,7 +112,10 @@ python3 -m pytest -q -p no:cacheprovider >"$LOG/pytest.log" 2>&1
 code=$?
 summary="$(tail -n 1 "$LOG/pytest.log")"
 if [ $code -eq 0 ] && ! grep -qE '[0-9]+ (failed|error)' <<<"$summary"; then pass "pytest -q" "($summary)"
-else fail "pytest -q" "(exit $code: $summary; log: $LOG/pytest.log)"; fi
+else
+    fail "pytest -q" "(exit $code: $summary; log: $LOG/pytest.log)"
+    grep -E '^(FAILED|ERROR) ' "$LOG/pytest.log" | head -n 10 | sed 's/^/      | /'
+fi
 
 check "getem doctor" "0 5" getem doctor
 N=$((N + 1))
