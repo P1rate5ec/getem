@@ -34,6 +34,9 @@ class ConnectorUnavailable(RuntimeError):
 Connector = Callable[..., list[dict[str, Any]]]
 CONNECTORS: dict[str, Connector] = {}
 _cache = DiskCache("connectors", ttl_s=12 * 3600)
+# Never served from the 12-hour result cache: local files and local services change
+# under us, and nrd_feed keeps its own per-day cache.
+UNCACHED = {"docling_parse", "changedetection_diff", "nrd_feed", "site_status"}
 
 
 def connector(fn: Connector) -> Connector:
@@ -65,6 +68,8 @@ def run_connector(name: str, params: dict[str, Any], ctx: dict[str, Any], llm: A
     kw = _resolve(params, ctx)
     if name == "llm_probe":
         kw["llm"] = llm
+        return fn(**kw), f"connector:{name}"
+    if name in UNCACHED:
         return fn(**kw), f"connector:{name}"
     key = DiskCache.key(name, kw)
     hit = _cache.get(key)

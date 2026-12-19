@@ -1,0 +1,104 @@
+{
+  "name": "getem: daily government-bid-arbitrage run",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "id": "5d0f2f0e-6f3a-4a52-9d0f-000000000001",
+      "name": "Every morning",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8765/webhook/government-bid-arbitrage",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"input\": {\n    \"product_keywords\": [\"janitorial supplies\"],\n    \"jurisdiction\": \"CA\",\n    \"registered_on_portal\": false\n  },\n  \"offline\": false,\n  \"dry_run\": false\n}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          },
+          "timeout": 600000
+        }
+      },
+      "id": "5d0f2f0e-6f3a-4a52-9d0f-000000000002",
+      "name": "Run getem method",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [240, 0],
+      "notes": "Credential: create a 'Header Auth' credential with Name = Authorization and Value = Bearer <content of GETEM_HOME/api_token>. n8n must run on the host (or with host networking on Linux) for 127.0.0.1 to be getem. 'Never Error' is on because 400 (invalid) and 403 (blocked) are answers, not failures to retry."
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "typeValidation": "strict" },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.status }}",
+                    "rightValue": "ok",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "ok"
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "typeValidation": "strict" },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.status }}",
+                    "rightValue": "partial",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "partial (some data missing)"
+            }
+          ]
+        },
+        "options": { "fallbackOutput": "extra", "renameFallbackOutput": "blocked, invalid or error: show a person" }
+      },
+      "id": "5d0f2f0e-6f3a-4a52-9d0f-000000000003",
+      "name": "Result status",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [480, 0]
+    }
+  ],
+  "connections": {
+    "Every morning": {
+      "main": [[{ "node": "Run getem method", "type": "main", "index": 0 }]]
+    },
+    "Run getem method": {
+      "main": [[{ "node": "Result status", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "pinData": {}
+}

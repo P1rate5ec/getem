@@ -21,7 +21,7 @@ def load(slug):
 
 def test_registry_has_29_unique_tools():
     slugs = registry.slugs()
-    assert len(slugs) == 29 == len(set(slugs))
+    assert len(slugs) == 30 == len(set(slugs))
     assert {p.stem for p in EXAMPLES} == set(slugs)
     assert not registry.failures
 
@@ -135,7 +135,7 @@ class Hello(Tool):
     (tmp_path / "broken.py").write_text("raise RuntimeError('boom')\n")
     monkeypatch.setenv("GETEM_PLUGIN_PATH", str(tmp_path))
     reg = Registry().discover()
-    assert "hello-plugin" in reg.slugs() and len(reg.slugs()) == 30
+    assert "hello-plugin" in reg.slugs() and len(reg.slugs()) == 31
     assert any("broken.py" in f for f in reg.failures)  # a broken plugin doesn't hide the others
     reg.discover(force=True)  # re-discovery doesn't raise duplicate-slug errors
     res = run_tool(reg.get("hello-plugin"), {"name": "Bobby"})
@@ -174,7 +174,7 @@ def test_openai_compatible_provider_against_local_server():
 
 def test_cli(capsys, tmp_path):
     assert main(["list"]) == 0
-    assert "29 methods" in capsys.readouterr().out
+    assert "30 methods" in capsys.readouterr().out
     assert main(["describe", "website-visitor-followup"]) == 0
     assert "casl-consent" in capsys.readouterr().out
     ex = ROOT / "examples" / "review-tone-signal.json"

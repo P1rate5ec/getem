@@ -23,7 +23,7 @@ Research verdict: **Overhyped**. A real channel, but much harder than it sounds.
 
 ```bash
 getem example government-bid-arbitrage > in.json        # worked example; edit it with the user's data
-getem run government-bid-arbitrage -i in.json --out out/  # provider auto: Claude if ANTHROPIC_API_KEY is set
+getem run government-bid-arbitrage -i in.json --out out/  # provider auto: local Ollama if running, else a mock dry run
 ```
 
 Without installing, use 'python -m getem' instead of 'getem'. Starter input: assets/example-input.json.

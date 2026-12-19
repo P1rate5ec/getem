@@ -21,7 +21,7 @@ Research verdict: **Useful with caveats**. Realistic, but the setup is harder th
 
 ```bash
 getem example video-edit-taste-book > in.json        # worked example; edit it with the user's data
-getem run video-edit-taste-book -i in.json --out out/  # provider auto: Claude if ANTHROPIC_API_KEY is set
+getem run video-edit-taste-book -i in.json --out out/  # provider auto: local Ollama if running, else a mock dry run
 ```
 
 Without installing, use 'python -m getem' instead of 'getem'. Starter input: assets/example-input.json.

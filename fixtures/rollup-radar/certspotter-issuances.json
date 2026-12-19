@@ -1,0 +1,7 @@
+[
+  {"_note": "Canned test fixture in the shape of a Cert Spotter /v1/issuances answer. Not a live capture.",
+   "id": "1000000001", "tbs_sha256": "aa", "dns_names": ["fremontelectriciangroup.com", "www.fremontelectriciangroup.com"],
+   "pubkey_sha256": "bb", "not_before": "2026-12-17T03:10:00Z", "not_after": "2027-03-17T03:09:59Z"},
+  {"id": "1000000002", "tbs_sha256": "cc", "dns_names": ["fremontelectriciangroup.com"],
+   "pubkey_sha256": "dd", "not_before": "2026-12-18T11:00:00Z", "not_after": "2027-03-18T10:59:59Z"}
+]

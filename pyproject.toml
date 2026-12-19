@@ -14,9 +14,9 @@ dependencies = []
 [project.optional-dependencies]
 dev = ["pytest>=7"]
 # Optional integrations. The core never needs them; connectors fall back when absent.
-fetch = ["scrapling"]
+fetch = ["scrapling[fetchers]"]
 docs = ["docling"]
-all = ["scrapling", "docling"]
+all = ["scrapling[fetchers]", "docling"]
 
 [project.scripts]
 getem = "getem.cli:main"

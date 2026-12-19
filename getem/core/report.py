@@ -40,7 +40,7 @@ def _prose(text: str) -> str:
 
 
 def _cell(s: Any) -> str:
-    return str(s).replace("|", "/").replace("\n", " ")
+    return "—" if s is None else str(s).replace("|", "/").replace("\n", " ")
 
 
 def _table(rows: list[Any], limit: int = 25) -> str | None:

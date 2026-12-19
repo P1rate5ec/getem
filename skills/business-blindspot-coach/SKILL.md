@@ -23,7 +23,7 @@ Research verdict: **Useful with caveats**. Sensible, but vague. Risk: **medium**
 
 ```bash
 getem example business-blindspot-coach > in.json        # worked example; edit it with the user's data
-getem run business-blindspot-coach -i in.json --out out/  # provider auto: Claude if ANTHROPIC_API_KEY is set
+getem run business-blindspot-coach -i in.json --out out/  # provider auto: local Ollama if running, else a mock dry run
 ```
 
 Without installing, use 'python -m getem' instead of 'getem'. Starter input: assets/example-input.json.

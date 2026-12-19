@@ -25,7 +25,7 @@ Research verdict: **Useful with caveats**. Evidence-backed, but hard to turn int
 
 ```bash
 getem example review-tone-signal > in.json        # worked example; edit it with the user's data
-getem run review-tone-signal -i in.json --out out/  # provider auto: Claude if ANTHROPIC_API_KEY is set
+getem run review-tone-signal -i in.json --out out/  # provider auto: local Ollama if running, else a mock dry run
 ```
 
 Without installing, use 'python -m getem' instead of 'getem'. Starter input: assets/example-input.json.

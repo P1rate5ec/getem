@@ -1,0 +1,65 @@
+{
+  "_note": "Canned test fixture written by hand in the shape of an SEC EDGAR full-text search answer (efts.sec.gov/LATEST/search-index). Not a capture of a live response: the CIKs and accession numbers are made up. The first hit mirrors the 'GGG I LLC' Form D of 2024-03-06 named in docs/Rollup_Radar_Reel_and_Proposal.md.",
+  "took": 12,
+  "timed_out": false,
+  "hits": {
+    "total": {"value": 3, "relation": "eq"},
+    "max_score": 9.1,
+    "hits": [
+      {
+        "_index": "edgar_file",
+        "_id": "0009999999-24-000001:primary_doc.xml",
+        "_score": 9.1,
+        "_source": {
+          "ciks": ["0009999901"],
+          "display_names": ["GGG I LLC  (CIK 0009999901)"],
+          "root_forms": ["D"],
+          "form": "D",
+          "file_type": "D",
+          "file_date": "2024-03-06",
+          "adsh": "0009999999-24-000001",
+          "biz_locations": ["Dallas, TX"],
+          "inc_states": ["DE"],
+          "sics": [],
+          "items": ["06b"],
+          "period_ending": null,
+          "file_description": null
+        }
+      },
+      {
+        "_index": "edgar_file",
+        "_id": "0009999999-24-000002:primary_doc.xml",
+        "_score": 7.4,
+        "_source": {
+          "ciks": ["0009999902"],
+          "display_names": ["Guild Garage Group Holdings LLC  (CIK 0009999902)"],
+          "root_forms": ["D"],
+          "form": "D/A",
+          "file_type": "D/A",
+          "file_date": "2024-09-12",
+          "adsh": "0009999999-24-000002",
+          "biz_locations": ["Dallas, TX"],
+          "inc_states": ["DE"],
+          "sics": [],
+          "items": ["06b"]
+        }
+      },
+      {
+        "_index": "edgar_file",
+        "_id": "0009999999-24-000003:ex99.htm",
+        "_score": 3.2,
+        "_source": {
+          "ciks": ["0009999903"],
+          "display_names": ["Unrelated Public Co  (CIK 0009999903)"],
+          "root_forms": ["8-K"],
+          "form": "8-K",
+          "file_type": "EX-99.1",
+          "file_date": "2024-05-01",
+          "adsh": "0009999999-24-000003",
+          "biz_locations": ["New York, NY"],
+          "inc_states": ["DE"]
+        }
+      }
+    ]
+  }
+}

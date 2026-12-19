@@ -346,7 +346,8 @@ def doctor() -> dict[str, Any]:
         },
         "env": {k: bool(env.getenv(k) if k.startswith("GETEM_") else os.environ.get(k))
                 for k in ("GETEM_CONTACT", "GETEM_MODEL", "GETEM_OFFLINE", "GETEM_NET_DENY", "GETEM_NET_ALLOW",
-                          "YOUTUBE_API_KEY", "SAM_API_KEY", "GETEM_CHANGEDETECTION_URL")},
+                          "YOUTUBE_API_KEY", "SAM_API_KEY", "GETEM_CHANGEDETECTION_URL",
+                          "GETEM_CHANGEDETECTION_KEY", "GETEM_CHANGEDETECTION_ALLOW_REMOTE", "GETEM_DOCS_ROOT")},
         "store": store_info,
         "cache": {"dir": str(cache_dir()), "enabled": not env.flag("GETEM_NO_CACHE")},
         "connectors": sorted(CONNECTORS),

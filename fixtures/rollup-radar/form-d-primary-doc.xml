@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!-- Canned test fixture written by hand in the shape of a Form D primary_doc.xml. Not a real filing. -->
+<edgarSubmission>
+  <submissionType>D</submissionType>
+  <primaryIssuer>
+    <entityName>GGG I LLC</entityName>
+    <jurisdictionOfInc>DELAWARE</jurisdictionOfInc>
+  </primaryIssuer>
+  <offeringData>
+    <typeOfFiling><newOrAmendment><isAmendment>false</isAmendment></newOrAmendment><dateOfFirstSale><value>2024-02-28</value></dateOfFirstSale></typeOfFiling>
+    <offeringSalesAmounts>
+      <totalOfferingAmount>25000000</totalOfferingAmount>
+      <totalAmountSold>18500000</totalAmountSold>
+      <totalRemaining>6500000</totalRemaining>
+    </offeringSalesAmounts>
+  </offeringData>
+</edgarSubmission>

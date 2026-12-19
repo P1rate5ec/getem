@@ -23,7 +23,7 @@ Research verdict: **Useful with caveats**. Ends on solid advice after describing
 
 ```bash
 getem example ai-search-visibility > in.json        # worked example; edit it with the user's data
-getem run ai-search-visibility -i in.json --out out/  # provider auto: Claude if ANTHROPIC_API_KEY is set
+getem run ai-search-visibility -i in.json --out out/  # provider auto: local Ollama if running, else a mock dry run
 ```
 
 Without installing, use 'python -m getem' instead of 'getem'. Starter input: assets/example-input.json.

@@ -159,6 +159,8 @@ Every `GETEM_*` variable also accepts its old `ANGUS_*` name.
 | Contact for User-Agent | `GETEM_CONTACT` | none ("Name email") |
 | All network off | `GETEM_OFFLINE=1` | off |
 | Host switches | `GETEM_NET_DENY`, `GETEM_NET_ALLOW` | none (comma-separated hosts) |
+| changedetection.io | `GETEM_CHANGEDETECTION_URL`, `GETEM_CHANGEDETECTION_KEY`, `GETEM_CHANGEDETECTION_ALLOW_REMOTE=1` | not configured; loopback only unless remote is allowed |
+| Folder `docling_parse` may read | `GETEM_DOCS_ROOT` | any local file the user names |
 | Plugins | `GETEM_PLUGIN_PATH` (alias `ANGUS_METHODS_PLUGIN_PATH`) | none |
 | API token file | — | `<GETEM_HOME>/api_token` (mode 600, never committed) |
 
@@ -182,8 +184,8 @@ get_run(run_id)                              -> data: run record
 watch(method, *, offline=False, data=None, provider="auto", surface="watch")
                                              -> data: run record (same as run_method)
 list_approvals(status=None)                  -> data: [approval]
-decide_approval(approval_id, decision, note=None)   decision: approve | reject
-record_outcome(signal_id, outcome, note=None)
+decide_approval(approval_id, decision, note=None, surface="python")   decision: approve | reject
+record_outcome(signal_id, outcome, note=None, surface="python")
 doctor()                                     -> data: {version, providers, store, connectors, extras, lint, ...}
 signals_csv(method=None, **filters)          -> data: {csv}
 ```
