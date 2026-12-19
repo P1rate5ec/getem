@@ -36,7 +36,7 @@ getem outcome <signal_id> confirmed --note "press release"   # or: false
 ```
 
 Without installing, use 'python -m getem' instead of 'getem'. Starter input: assets/example-input.json.
-Daily use: 'getem watch pe-rollup-radar -i in.json --save' stores the watch input; '--every 24' keeps repeating (minimum 1 hour). Live Form D lookups need GETEM_CONTACT="Your Name you@example.com".
+Daily use: 'getem watch pe-rollup-radar -i in.json --save' stores the watch input; '--every 24' keeps repeating (minimum 1 hour). Live Form D lookups need GETEM_CONTACT="Your Name you@example.com". Each live watch run also catches up on missed feed days (look-back 7 days, '--lookback N' or GETEM_NRD_LOOKBACK_DAYS; the free list keeps only a few days), keeps every day's list and full near-miss list in <GETEM_HOME>/feeds/nrd/, and records gaps: 'getem watch pe-rollup-radar --gaps' shows the ledger (exit 5 while a recent day is an unrecovered gap). '--replay FILE --feed-date YYYY-MM-DD', '--replay YYYY-MM-DD', '--replay FIRST..LAST' or '--replay all' scans a dated list or kept days again offline, labelled as a replay.
 Exit codes: 0 done; 5 partial (tell the user which data was missing, from the Data completeness table); 3 blocked by a compliance check (explain why; do not work around it); 4 invalid input (fix the named fields and rerun); 2 setup problem.
 
 ## Inputs
@@ -45,8 +45,9 @@ Exit codes: 0 done; 5 partial (tell the user which data was missing, from the Da
 |---|---|---|---|
 | acknowledge_not_advice | bool | yes | Confirm you understand this is research, not investment or trading advice. |
 | source | str | no ("auto") | Where the day's names come from: auto (live feed when online, else nrd_file), feed or file. |
-| nrd_file | str | no | Path to a local newly-registered-domain list, one domain per line. |
+| nrd_file | str | no | Path to a local newly-registered-domain list, one domain per line (plain text, gzip or zip). With feed_date the run is treated as that day. |
 | feed_date | str | no | Date of the feed, YYYY-MM-DD (default: yesterday for the live feed, or the date in the file name). |
+| replay | bool | no (false) | Mark the run as a replay of a kept or old dated list (set by `getem watch pe-rollup-radar --replay`). |
 | domains | list | no ([]) | Domain names supplied directly (skips the feed and the file). |
 | trades | dict | no ({}) | Replace the trade keyword map: {"roofing": ["roofing", "roofer"], ...}. |
 | suffixes | list | no ([]) | Replace the suffix words (default: group, partners, holdings, alliance, brands). |

@@ -1,6 +1,7 @@
 """Connectors for the Roll-Up Radar (method #30, pe-rollup-radar). Standard library only.
 
-nrd_feed            WhoisDS free daily newly-registered-domain list (a zip of one text file)
+nrd_feed            WhoisDS free daily newly-registered-domain list (a zip of one text file),
+                    kept for good in <GETEM_HOME>/feeds/nrd/ (compressed, with a manifest)
 rdap_lookup         RDAP for .com at rdap.verisign.com: registration date and registrar
 site_status         one polite GET per name: status, final URL, parked-page heuristic
 cert_transparency   Cert Spotter: TLS certificates issued for the name
@@ -15,13 +16,21 @@ real name and email from GETEM_CONTACT.
 from __future__ import annotations
 
 import base64
+import gzip
+import hashlib
 import io
+import json
+import os
 import re
+import secrets
 import time
 import urllib.parse
 import zipfile
+import zlib
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
-from typing import Any
+from pathlib import Path
+from typing import Any, Iterator
 
 from . import ConnectorUnavailable, _now, connector
 from ..core.env import flag, getenv, home
@@ -88,9 +97,15 @@ def _day(v: Any) -> date | None:
 # -- nrd_feed ----------------------------------------------------------------------------
 
 def nrd_url(day: str) -> str:
-    """WhoisDS names each free daily file by the base64 of '<YYYY-MM-DD>.zip'."""
-    token = base64.b64encode(f"{day}.zip".encode()).decode()
-    return NRD_URL.format(token=urllib.parse.quote(token, safe="="))
+    """WhoisDS names each free daily file by the base64 of '<YYYY-MM-DD>.zip'.
+    GETEM_NRD_URL replaces the address if the scheme changes: a template that may hold
+    {token} (that base64 name) and {date} (YYYY-MM-DD)."""
+    token = urllib.parse.quote(base64.b64encode(f"{day}.zip".encode()).decode(), safe="=")
+    template = getenv("GETEM_NRD_URL") or NRD_URL
+    try:
+        return template.format(token=token, date=day)
+    except (KeyError, IndexError, ValueError) as e:
+        raise ConnectorUnavailable("GETEM_NRD_URL must be a URL that may hold {token} and {date}") from e
 
 
 def parse_nrd_text(text: str, limit: int = NRD_MAX_DOMAINS) -> list[str]:
@@ -107,7 +122,8 @@ def parse_nrd_text(text: str, limit: int = NRD_MAX_DOMAINS) -> list[str]:
 
 def parse_nrd_zip(raw: bytes) -> list[str]:
     """Read the one text file inside the WhoisDS zip. Guards against zip bombs: member
-    count, declared size and the bytes actually read are all capped."""
+    count, declared size and the bytes actually read are all capped. Nothing is ever
+    extracted to disk, so a member name cannot escape to another folder."""
     if len(raw) > NRD_MAX_ZIP_BYTES:
         raise ConnectorUnavailable(f"feed download is {len(raw)} bytes, over the {NRD_MAX_ZIP_BYTES}-byte cap")
     try:
@@ -132,46 +148,264 @@ def parse_nrd_zip(raw: bytes) -> list[str]:
     return parse_nrd_text(data.decode("utf-8", "replace"))
 
 
-def feed_archive_dir():
+def _gunzip_capped(raw: bytes) -> bytes:
+    """Unpack gzip bytes, refusing anything that grows past the text cap (gzip bomb guard)."""
+    try:
+        with gzip.GzipFile(fileobj=io.BytesIO(raw)) as fh:
+            data = fh.read(NRD_MAX_TEXT_BYTES + 1)
+    except (OSError, EOFError, zlib.error) as e:
+        raise ConnectorUnavailable(f"could not unpack the gzip file: {type(e).__name__}") from e
+    if len(data) > NRD_MAX_TEXT_BYTES:
+        raise ConnectorUnavailable("gzip file unpacks past the size cap; refused")
+    return data
+
+
+def read_domain_file(path: Any) -> list[str]:
+    """Names from a local dated domain list: plain text, .gz or .zip (told apart by the
+    file's first bytes, not its name). Size-capped before and after unpacking; nothing is
+    extracted to disk. Raises ConnectorUnavailable (too large or a bad archive) or OSError
+    (unreadable)."""
+    p = Path(path)
+    size = p.stat().st_size
+    if size > NRD_MAX_TEXT_BYTES:
+        raise ConnectorUnavailable(f"file is {size} bytes, over the {NRD_MAX_TEXT_BYTES}-byte cap; refused")
+    with open(p, "rb") as fh:
+        raw = fh.read(NRD_MAX_TEXT_BYTES + 1)
+    if raw[:4] in (b"PK\x03\x04", b"PK\x05\x06"):
+        return parse_nrd_zip(raw)
+    if raw[:2] == b"\x1f\x8b":
+        if len(raw) > NRD_MAX_ZIP_BYTES:
+            raise ConnectorUnavailable(f"gzip file is {len(raw)} bytes, over the {NRD_MAX_ZIP_BYTES}-byte cap")
+        raw = _gunzip_capped(raw)
+    return parse_nrd_text(raw.decode("utf-8", "replace"))
+
+
+# -- feed archive: <GETEM_HOME>/feeds/nrd/ -----------------------------------------------------
+#   <date>.txt.gz        the day's name list, one per line, gzip (kept for good)
+#   <date>.near.json.gz  the day's full near-miss list with reasons (written by radar_ops)
+#   manifest.json        per day: file, sha256, count, where it came from
+#   ledger.json          per expected day: captured / gap / recovered (written by radar_ops)
+
+def feed_archive_dir() -> Path:
     """Where each day's raw name list is kept. Not a cache: nothing here expires."""
     return home() / "feeds" / "nrd"
+
+
+def archive_file(day: str) -> Path:
+    """The kept list for one day. 'day' must be a real YYYY-MM-DD date, so the name can
+    never point outside the archive folder."""
+    d = _day(day)
+    if d is None or d.isoformat() != str(day):
+        raise ConnectorUnavailable(f"feed date must be YYYY-MM-DD, got {str(day)[:40]!r}")
+    return feed_archive_dir() / f"{d.isoformat()}.txt.gz"
+
+
+def atomic_write(path: Path, data: bytes) -> None:
+    """Write to a temp file in the same folder, flush to disk, then rename over the target:
+    a killed run leaves either the old file or the new one, never half of one."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{secrets.token_hex(4)}.tmp")
+    try:
+        with open(tmp, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    finally:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+
+
+@contextmanager
+def archive_lock() -> Iterator[None]:
+    """One writer at a time for the manifest and the ledger (a cron run overlapping an
+    '--every' loop). Uses flock where the platform has it; elsewhere it is a no-op."""
+    fh = None
+    try:
+        import fcntl
+        feed_archive_dir().mkdir(parents=True, exist_ok=True)
+        fh = open(feed_archive_dir() / ".lock", "a+")
+        fcntl.flock(fh, fcntl.LOCK_EX)
+    except (ImportError, OSError):
+        if fh is not None:
+            fh.close()
+            fh = None
+    try:
+        yield
+    finally:
+        if fh is not None:
+            fh.close()   # closing drops the lock
+
+
+def read_json_file(path: Path) -> Any:
+    """A JSON file's content, or None when it is absent or unreadable."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def write_json_file(path: Path, doc: Any) -> None:
+    atomic_write(path, (json.dumps(doc, indent=1, sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8"))
+
+
+def manifest_path() -> Path:
+    return feed_archive_dir() / "manifest.json"
+
+
+def read_manifest() -> dict[str, dict[str, Any]]:
+    """{date: {file, sha256, count, bytes, text_sha256, source, source_url, source_sha256, archived_at, ...}}"""
+    doc = read_json_file(manifest_path())
+    days = doc.get("days") if isinstance(doc, dict) else None
+    return {k: v for k, v in days.items() if isinstance(v, dict)} if isinstance(days, dict) else {}
+
+
+def update_manifest(day: str, **fields: Any) -> dict[str, Any]:
+    with archive_lock():
+        days = read_manifest()
+        entry = {**days.get(day, {}), **fields}
+        days[day] = entry
+        write_json_file(manifest_path(), {"version": 1, "days": days})
+    return entry
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def load_archived_day(day: str) -> dict[str, Any] | None:
+    """The kept list for a day: {feed_date, domains, count, path, sha256, archived_at}, or
+    None when the day is not kept (or its file cannot be read). A list kept by an older
+    getem as plain <date>.txt is compressed on first use. A file with no manifest entry
+    (a run killed between the two writes) gets its entry rebuilt from the file."""
+    path = archive_file(day)
+    legacy = path.with_name(f"{day}.txt")
+    if not path.is_file() and legacy.is_file():
+        try:
+            names = parse_nrd_text(legacy.read_text(encoding="utf-8", errors="replace"))
+            if names:
+                when = datetime.fromtimestamp(legacy.stat().st_mtime, timezone.utc).isoformat(timespec="seconds")
+                archive_day(day, names, source="nrd_feed", source_url=nrd_url(day), archived_at=when)
+                legacy.unlink()
+        except OSError:
+            return None
+    try:
+        raw = path.read_bytes()
+    except OSError:
+        return None
+    try:
+        names = parse_nrd_text(_gunzip_capped(raw).decode("utf-8", "replace"))
+    except ConnectorUnavailable:
+        names = []
+    if not names:
+        return None   # unreadable or empty: treated as not kept, so the day is fetched again
+    entry = read_manifest().get(day) or {}
+    if entry.get("sha256") != _sha(raw) or entry.get("count") != len(names):
+        if not entry:
+            stamp = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(timespec="seconds")
+            try:
+                entry = update_manifest(day, file=path.name, sha256=_sha(raw), count=len(names), bytes=len(raw),
+                                        text_sha256=_sha(("\n".join(names) + "\n").encode()), source="nrd_feed",
+                                        source_url=None, source_sha256=None, archived_at=stamp,
+                                        note="manifest entry rebuilt from the kept file")
+            except OSError:
+                entry = {"archived_at": stamp}
+    return {"feed_date": day, "domains": names, "count": len(names), "path": str(path), "sha256": _sha(raw),
+            "archived_at": entry.get("archived_at")}
+
+
+def archive_day(day: str, names: list[str], *, source: str = "nrd_feed", source_url: str | None = None,
+                source_sha256: str | None = None, source_bytes: int | None = None,
+                archived_at: str | None = None) -> dict[str, Any]:
+    """Keep a day's list as <date>.txt.gz with a manifest entry (sha256, count). Idempotent:
+    the same list again changes nothing. A kept day is never replaced by an empty or
+    smaller list; a larger one replaces it and the manifest notes what it replaced.
+    Returns {path, count, sha256, written, kept_existing, domains}: 'domains' is the list
+    that is on disk afterwards. Raises OSError when the disk refuses."""
+    path = archive_file(day)
+    if not names:
+        raise ConnectorUnavailable(f"refusing to keep an empty list for {day}")
+    text = ("\n".join(names) + "\n").encode("utf-8")
+    blob = gzip.compress(text, mtime=0)   # mtime=0: the same names always give the same bytes
+    old = load_archived_day(day) if path.is_file() else None
+    if old and old["count"] >= len(names):
+        return {"path": str(path), "count": old["count"], "sha256": old["sha256"], "written": False,
+                "kept_existing": old["sha256"] != _sha(blob), "domains": old["domains"]}
+    atomic_write(path, blob)
+    fields: dict[str, Any] = dict(file=path.name, sha256=_sha(blob), count=len(names), bytes=len(blob),
+                                  text_sha256=_sha(text), source=source, source_url=source_url,
+                                  source_sha256=source_sha256, source_bytes=source_bytes,
+                                  archived_at=archived_at or _now(), note=None)
+    if old:
+        fields["replaced"] = {"sha256": old["sha256"], "count": old["count"], "archived_at": old.get("archived_at")}
+    update_manifest(day, **fields)
+    return {"path": str(path), "count": len(names), "sha256": fields["sha256"], "written": True,
+            "kept_existing": False, "domains": names}
+
+
+def archived_days() -> list[str]:
+    """Dates that have a kept list, oldest first."""
+    try:
+        found = {m.group(1) for p in feed_archive_dir().iterdir()
+                 if (m := re.fullmatch(r"(\d{4}-\d{2}-\d{2})\.txt(\.gz)?", p.name)) and _day(m.group(1))}
+    except OSError:
+        return []
+    return sorted(found)
+
+
+def verify_archive() -> list[str]:
+    """Problems found when each kept file is checked against the manifest (empty = all good)."""
+    out, manifest = [], read_manifest()
+    for day in sorted(set(manifest) | set(archived_days())):
+        entry = manifest.get(day)
+        try:
+            raw = archive_file(day).read_bytes()
+        except (OSError, ConnectorUnavailable):
+            out.append(f"{day}: the manifest lists a kept list but the file is missing or unreadable")
+            continue
+        if not entry:
+            out.append(f"{day}: kept file has no manifest entry (it is rebuilt on next use)")
+        elif entry.get("sha256") != _sha(raw):
+            out.append(f"{day}: kept file does not match its manifest checksum")
+    return out
 
 
 @connector
 def nrd_feed(date: Any = None, **_: Any) -> list[dict[str, Any]]:  # noqa: A002 (name used by callers)
     """WhoisDS free daily newly-registered-domain list for one day (default: yesterday, UTC).
-    Returns one record: {feed_date, domains, count, source, source_url, retrieved_at, cached}.
-    Every day's list is kept for good in <GETEM_HOME>/feeds/nrd/<date>.txt: a day is
-    fetched once, and a kept day can be re-scored later (the free list only goes back a few days)."""
+    Returns one record: {feed_date, domains, count, source, source_url, retrieved_at, cached,
+    archived, archive_error}. Every day's list is kept for good, compressed, in
+    <GETEM_HOME>/feeds/nrd/<date>.txt.gz with a checksum in manifest.json: a day is fetched
+    once, and a kept day can be re-scored later (the free list only goes back a few days)."""
     day = _day(date) if date else datetime.now(timezone.utc).date() - timedelta(days=1)
     if day is None:
         raise ConnectorUnavailable(f"feed date must be YYYY-MM-DD, got {date!r}")
     if day > datetime.now(timezone.utc).date():
         raise ConnectorUnavailable(f"feed date {day} is in the future")
-    url = nrd_url(day.isoformat())
-    path = feed_archive_dir() / f"{day.isoformat()}.txt"
-    base = {"feed_date": day.isoformat(), "source": "nrd_feed", "source_url": url}
+    iso = day.isoformat()
+    url = nrd_url(iso)
+    base = {"feed_date": iso, "source": "nrd_feed", "source_url": url}
     if not flag("GETEM_NO_CACHE"):
-        try:
-            text = path.read_text(encoding="utf-8")
-            stamp = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(timespec="seconds")
-            names = parse_nrd_text(text)
-            if names:
-                return [{**base, "domains": names, "count": len(names), "retrieved_at": stamp, "cached": True}]
-        except OSError:
-            pass
+        kept = load_archived_day(iso)
+        if kept:
+            return [{**base, "domains": kept["domains"], "count": kept["count"],
+                     "retrieved_at": kept.get("archived_at") or _now(), "cached": True,
+                     "archived": True, "archive_error": None}]
     raw = request(url, parse="bytes", headers={"Accept": "application/zip, */*;q=0.5"}, timeout=60, retries=1)
     names = parse_nrd_zip(raw)
     if not names:
         raise ConnectorUnavailable(f"the feed for {day} held no domain names")
+    archived, problem = True, None
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text("\n".join(names) + "\n", encoding="utf-8")
-        tmp.replace(path)
-    except OSError:
-        pass
-    return [{**base, "domains": names, "count": len(names), "retrieved_at": _now(), "cached": False}]
+        kept = archive_day(iso, names, source="nrd_feed", source_url=url, source_sha256=_sha(raw),
+                           source_bytes=len(raw))
+        names = kept["domains"]   # a smaller re-download never replaces (or stands in for) the kept list
+    except OSError as e:
+        archived, problem = False, f"{type(e).__name__}: {e}"
+    return [{**base, "domains": names, "count": len(names), "retrieved_at": _now(), "cached": False,
+             "archived": archived, "archive_error": problem}]
 
 
 # -- rdap_lookup -------------------------------------------------------------------------

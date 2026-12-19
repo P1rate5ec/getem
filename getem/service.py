@@ -256,8 +256,13 @@ def record_outcome(signal_id: str, outcome: str, note: str | None = None, surfac
 # -- watch ------------------------------------------------------------------------------
 
 def watch(method: str, *, offline: bool = False, data: Any = None, provider: str | None = None,
-          model: str | None = None, dry_run: bool = False, surface: str = "watch") -> dict[str, Any]:
-    """One scheduled radar run: resolve the saved watch input, run, store."""
+          model: str | None = None, dry_run: bool = False, surface: str = "watch",
+          lookback: int | None = None) -> dict[str, Any]:
+    """One scheduled radar run: resolve the saved watch input, run, store.
+    The Roll-Up Radar following the live feed also catches up on missed feed days (at most
+    'lookback' days back, default 7 or GETEM_NRD_LOOKBACK_DAYS), one stored run per day, and
+    keeps the gap ledger; data is then the latest day's run plus a 'catch_up' summary."""
+    from . import radar_ops
     from . import watch as watch_mod
     try:
         tool = _tool(method)
@@ -272,6 +277,9 @@ def watch(method: str, *, offline: bool = False, data: Any = None, provider: str
     if isinstance(data, dict) and data.get("feed_date"):
         notes.append(f"the watch input pins feed_date={data['feed_date']}: every run scans that same day. "
                      "Remove feed_date to follow the daily feed")
+    if radar_ops.follows_feed(tool.slug, data, bool(offline)):
+        return radar_ops.daily(tool.slug, data, lookback=lookback, notes=notes, provider=provider,
+                               model=model, dry_run=dry_run, surface=surface)
     r = run_method(tool.slug, data, provider=provider, model=model, offline=offline,
                    dry_run=dry_run, surface=surface)
     r["warnings"] = notes + r["warnings"]
@@ -280,6 +288,54 @@ def watch(method: str, *, offline: bool = False, data: Any = None, provider: str
         # a scheduled run that left no record did not do its job
         return envelope("error", r["data"], unsaved, [w for w in r["warnings"] if w not in unsaved])
     return r
+
+
+def feed_ledger(method: str = "pe-rollup-radar", *, lookback: int | None = None) -> dict[str, Any]:
+    """The Roll-Up Radar's gap ledger: every expected feed day as captured, gap (reason, when
+    tried, attempts), recovered or pending. Partial (exit 5) when a day in the look-back
+    window is an unrecovered gap, or more than the latest day is still waiting to be fetched."""
+    from . import radar_ops
+    try:
+        tool = _tool(method)
+    except UnknownToolError as e:
+        return _usage(str(e.args[0]))
+    if tool.slug != radar_ops.RADAR:
+        return _usage(f"only {radar_ops.RADAR} keeps a feed ledger")
+    view = radar_ops.ledger_view(lookback)
+    warnings = []
+    if view["gaps_in_window"]:
+        warnings.append(f"UNRECOVERED GAPS in the last {view['lookback_days']} feed day(s): "
+                        + ", ".join(sorted(view["gaps_in_window"])))
+    if len(view["pending"]) > 1:
+        warnings.append(f"{len(view['pending'])} feed day(s) are waiting to be fetched: is the daily job running? "
+                        f"(getem watch {tool.slug})")
+    older = len(view["gaps"]) - len(view["gaps_in_window"])
+    if older:
+        warnings.append(f"{older} older feed day(s) are permanent gaps in the record")
+    warnings += [f"archive check: {p}" for p in view["archive_problems"]]
+    bad = view["gaps_in_window"] or len(view["pending"]) > 1 or view["archive_problems"]
+    return envelope("partial" if bad else "ok", view, warnings=warnings)
+
+
+def replay(method: str, source: Any, *, feed_date: str | None = None, keep: bool = False,
+           provider: str | None = None, model: str | None = None, dry_run: bool = False,
+           surface: str = "watch") -> dict[str, Any]:
+    """Scan a kept feed day, a range of kept days ('2026-12-01..2026-12-07' or 'all') or any
+    dated domain file (text, .gz, .zip; feed_date says which day it is) again, fully offline.
+    Each day is its own stored run dated with its feed day and labelled as a replay."""
+    from . import radar_ops
+    from . import watch as watch_mod
+    try:
+        tool = _tool(method)
+    except UnknownToolError as e:
+        return _usage(str(e.args[0]))
+    if tool.slug != radar_ops.RADAR:
+        return _usage(f"only {radar_ops.RADAR} can replay feed days")
+    base, _origin = watch_mod.resolve_input(tool.slug, _store(), offline=False)
+    if not isinstance(base, dict):
+        return _usage("the saved watch input is not a JSON object")
+    return radar_ops.replay(tool.slug, base, source, feed_date=feed_date, keep=bool(keep), provider=provider,
+                            model=model, dry_run=dry_run, surface=surface)
 
 
 def set_watch_input(method: str, data: Any, surface: str = "python") -> dict[str, Any]:

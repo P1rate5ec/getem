@@ -196,7 +196,29 @@ def _cmd_run(args) -> int:
     return _emit_run(r, args)
 
 
+def _show_ledger(r: dict[str, Any], as_json: bool) -> int:
+    d = r["data"]
+    if d is None:
+        return _fail(r)
+    if as_json:
+        print(_json(d))
+        return int(r["exit_code"])
+    c = d["counts"]
+    print(f"Feed days for {d['method']} up to {d['latest_expected']} (UTC), newest first: {c['captured']} captured, "
+          f"{c['recovered']} recovered, {c['gap']} gap(s), {c['pending']} pending. Look-back: {d['lookback_days']} day(s).")
+    if d["days"]:
+        print(_table([[x["feed_date"], str(x["status"]).upper() if x["status"] == "gap" else x["status"],
+                       _dash(x["count"]), x["attempts"], _dash(x["last_tried_at"]), _dash(x["run_id"]),
+                       _dash(str(x["reason"])[:110] if x["reason"] else None)] for x in d["days"]],
+                     ["FEED DAY", "STATUS", "NAMES", "TRIES", "LAST TRIED (UTC)", "RUN", "REASON / NOTE"]))
+    print(f"ledger: {d['ledger_file']}\narchive: {d['archive_dir']}")
+    _notes(r, False)
+    return int(r["exit_code"])
+
+
 def _cmd_watch(args) -> int:
+    if args.gaps:
+        return _show_ledger(service.feed_ledger(args.method, lookback=args.lookback), args.json)
     data = None
     if args.input:
         try:
@@ -218,11 +240,24 @@ def _cmd_watch(args) -> int:
             return
         _notes(r, args.quiet)
         sig = sorted(_run_signals(rec), key=lambda s: -int(s.get("score") or 0))
-        print(f"[{rec['status']}] {rec['method']} run {rec['run_id']} at {rec['started_at']}: "
+        print(f"[{r['status']}] {rec['method']} run {rec['run_id']} at {rec['started_at']}: "
               f"{rec['signals_stored']} signal(s) stored")
         outs = {st["name"]: st.get("output") for st in rec["result"].get("steps", [])
                 if isinstance(st.get("output"), dict)}
         feed, radar = outs.get("feed"), outs.get("radar") or {}
+        for row in (rec.get("replay") or {}).get("days") or []:
+            print(f"replay: {row['feed_date']} from {row['from']} ({row['file']}): run {_dash(row['run_id'])} "
+                  f"[{row['run_status']}], {row['scanned']} names, {row['signals_stored']} signal(s)"
+                  + (f", kept as {row['kept_as']}" if row.get("kept_as") else ""))
+        cu = rec.get("catch_up")
+        if cu:
+            for row in cu["days"]:
+                print(f"day {row['feed_date']}: {str(row['ledger_status']).upper() if row['ledger_status'] == 'gap' else row['ledger_status']}"
+                      f" — run {_dash(row['run_id'])} [{row['run_status']}], {row['signals_stored']} signal(s)"
+                      + (", downloaded" if row["downloaded"] else "")
+                      + (f" — {str(row['reason'])[:200]}" if row.get("reason") else ""))
+            if cu["gaps_in_window"]:
+                print(f"GAPS (unrecovered, last {cu['lookback_days']} day(s)): {', '.join(cu['gaps_in_window'])}")
         if feed is not None:
             if feed.get("status") == "ok":
                 print(f"feed: {_dash(feed.get('source'))} for {_dash(feed.get('feed_date'))}, "
@@ -235,6 +270,15 @@ def _cmd_watch(args) -> int:
         for e in r["errors"]:
             _err(e)
 
+    if args.replay:
+        r = service.replay(args.method, args.replay, feed_date=args.feed_date, keep=args.keep,
+                           provider=args.provider, model=args.model, dry_run=args.dry_run)
+        show(r)
+        return int(r["exit_code"])
+    if args.feed_date or args.keep:
+        _err("--feed-date and --keep go with --replay")
+        return Exit.USAGE
+    kw["lookback"] = args.lookback
     if args.every:
         from . import watch as watch_mod
         try:
@@ -450,6 +494,23 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--input", "-i", help="JSON input file to use instead of the saved or bundled one")
     a.add_argument("--save", action="store_true", help="with --input: save it as this method's watch input")
     a.add_argument("--every", type=float, metavar="HOURS", help="keep running and repeat every N hours (min 1)")
+    a.add_argument("--lookback", type=int, metavar="DAYS",
+                   help="pe-rollup-radar: how many feed days back to look for missed days and fetch them, oldest "
+                        "first (default 7, or GETEM_NRD_LOOKBACK_DAYS; max 30). WhoisDS keeps only a few days of "
+                        "free lists, so a day missed for longer stays a gap in the ledger")
+    a.add_argument("--gaps", action="store_true",
+                   help="pe-rollup-radar: print the feed ledger (every expected day: captured, gap with reason and "
+                        "tries, recovered, pending) and exit; exit code 5 when a recent day is an unrecovered gap")
+    a.add_argument("--json", action="store_true", help="with --gaps: print the ledger as JSON")
+    a.add_argument("--replay", metavar="FILE|DATE|FIRST..LAST|all",
+                   help="pe-rollup-radar: scan again, fully offline, a dated domain file (text, .gz or .zip), a kept "
+                        "day (YYYY-MM-DD), a range of kept days or all kept days; each day is its own stored run, "
+                        "dated with its feed day and labelled as a replay")
+    a.add_argument("--feed-date", metavar="YYYY-MM-DD",
+                   help="with --replay FILE: the day the file is for (default: the date in the file name)")
+    a.add_argument("--keep", action="store_true",
+                   help="with --replay FILE: also keep the file in the feed archive and mark that day captured "
+                        "(or recovered) in the ledger")
     _run_flags(a)
     a.set_defaults(fn=_cmd_watch)
 

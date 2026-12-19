@@ -72,10 +72,12 @@ class PeRollupRadarTool(Tool):
                        description='Confirm you understand this is research, not investment or trading advice.'),
             InputField('source', description="Where the day's names come from: 'auto' (live feed when online, else nrd_file), 'feed' (live only) or 'file' (nrd_file only).",
                        required=False, default='auto', choices=('auto', 'feed', 'file')),
-            InputField('nrd_file', description='Path to a local newly-registered-domain list, one domain per line.',
+            InputField('nrd_file', description='Path to a local newly-registered-domain list, one domain per line: plain text, .gz or .zip. Give feed_date with it (or put the date in the file name) and the run is treated as that day.',
                        required=False, role='config'),
             InputField('feed_date', description='Date of the feed, YYYY-MM-DD (default: yesterday for the live feed, or the date in the file name).',
                        required=False, role='config'),
+            InputField('replay', type='bool', description='Mark this run as a replay of a kept or old dated list (set by "getem watch pe-rollup-radar --replay"). The run and its signals are labelled as a replay.',
+                       required=False, default=False, role='config'),
             InputField('domains', type='list', description='Domain names supplied directly (skips the feed and the file).',
                        required=False, default=[], role='corpus'),
             InputField('trades', type='dict', description='Replace the trade keyword map: {"roofing": ["roofing", "roofer"], ...}.',
@@ -268,8 +270,19 @@ class PeRollupRadarTool(Tool):
                 from ..connectors import rollup
                 try:
                     rec = rollup.nrd_feed(date=day.isoformat() if day else None)[0]
+                    out.update(cached=bool(rec.get("cached")), archived=rec.get("archived") is not False)
+                    if rec.get("archived") is False:
+                        notes.append(f"RAW LIST NOT ARCHIVED ({str(rec.get('archive_error'))[:160]}): "
+                                     "this day cannot be replayed later.")
+                    try:
+                        from .. import radar_ops
+                        radar_ops.keep_near_misses(rec["feed_date"], rec["domains"], ctx.get("trades"), ctx.get("suffixes"))
+                    except Exception as e:  # the scan still runs; the missing file is said out loud
+                        out["archived"] = False
+                        notes.append(f"NEAR MISSES NOT ARCHIVED ({type(e).__name__}: {str(e)[:160]}).")
                     return done(rec["domains"], "nrd_feed", rec["source_url"], rec["retrieved_at"], rec["feed_date"],
-                                "Live WhoisDS list" + (" (from today's cache)." if rec.get("cached") else "."))
+                                "Live WhoisDS list" + (" (from the kept archive, no download)." if rec.get("cached") else "."),
+                                status="ok" if out["archived"] else "degraded")
                 except Exception as e:  # network or feed trouble: fall back, never crash
                     live_failed = True
                     notes.append(f"LIVE FEED FAILED ({type(e).__name__}: {str(e)[:160]}).")
@@ -284,11 +297,21 @@ class PeRollupRadarTool(Tool):
                     try:
                         if path.stat().st_size > MAX_FILE_BYTES:
                             raise OSError("file is too large")
-                        from ..connectors.rollup import parse_nrd_text
-                        names = parse_nrd_text(path.read_text(encoding="utf-8", errors="replace"))
+                        from ..connectors import ConnectorUnavailable
+                        from ..connectors.rollup import read_domain_file
+                        try:
+                            names = read_domain_file(path)   # plain text, .gz or .zip; size-capped
+                        except ConnectorUnavailable as e:
+                            raise OSError(str(e)) from e
                         m = re.search(r"\d{4}-\d{2}-\d{2}", path.name)
                         file_day = R.parse_day(m.group(0)) if m else None
                         feed_day = day or file_day or datetime.now(timezone.utc).date()
+                        if names and ctx.get("replay"):
+                            # an old or kept list scanned again: dated as its own day and labelled
+                            out["replay"] = True
+                            return done(names, "replay", str(nrd_file), _now(), feed_day.isoformat(),
+                                        f"REPLAY of the list dated {feed_day.isoformat()} ({path.name}): dates on "
+                                        "signals and weekly counts use that day. This is not a live capture.")
                         if names and live_failed:
                             # never pass a stand-in list off as today's feed
                             return done(names, "fixture", str(nrd_file), _now(), feed_day.isoformat(),
