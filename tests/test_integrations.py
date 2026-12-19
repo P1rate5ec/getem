@@ -42,6 +42,10 @@ def web(monkeypatch):
         return PAGE
     monkeypatch.setattr(con, "request", fake)
     monkeypatch.setattr(con, "_ROBOTS", {})
+    # the Scrapling path now checks where a host resolves before fetching: give the made-up
+    # test hosts a public address (no real lookup happens)
+    import getem.core.http as core_http
+    monkeypatch.setattr(core_http, "_getaddrinfo", lambda host, port, **kw: [(2, 1, 6, "", ("93.184.216.34", port))])
     monkeypatch.setattr(optional, "SAME_HOST_DELAY_S", 0)
     return seen
 

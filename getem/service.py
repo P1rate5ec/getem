@@ -363,6 +363,7 @@ def doctor() -> dict[str, Any]:
                           "GETEM_CHANGEDETECTION_KEY", "GETEM_CHANGEDETECTION_ALLOW_REMOTE", "GETEM_DOCS_ROOT")},
         "store": store_info,
         "cache": {"dir": str(cache_dir()), "enabled": not env.flag("GETEM_NO_CACHE")},
+        "permissions": {"loose": env.loose_permissions(), "fixed": list(env.PERMISSION_FIXES)},
         "connectors": sorted(CONNECTORS),
         "extras": extras_status(),
         "skills_dir": {"path": str(skills_dir()), "found": skills_dir().is_dir()},
@@ -371,7 +372,10 @@ def doctor() -> dict[str, Any]:
     warnings = []
     if not reachable:
         warnings.append("Ollama is not reachable: --provider auto falls back to the mock dry run")
+    for item in data["permissions"]["loose"]:
+        warnings.append(f"{item['path']} is mode {item['mode']}, readable by others (want {item['want']}; "
+                        "getem tightens it on the next start, or run: chmod go-rwx <path>)")
     if not env.getenv("GETEM_CONTACT"):
-        warnings.append('GETEM_CONTACT is not set: SEC EDGAR and OpenStreetMap ask for a name and email '
+        warnings.append('GETEM_CONTACT is not set: SEC EDGAR asks for a name and email (sent to sec.gov only) '
                         '(export GETEM_CONTACT="Your Name you@example.com")')
     return envelope("error" if errors else "ok", data, errors, warnings)

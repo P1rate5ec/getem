@@ -17,10 +17,22 @@ from getem.core.llm import LLMError, LLMProvider, LLMResponse, get_provider, par
 from getem.core.pipeline import RunOptions
 from getem.core.spec import ComplianceRule, InputField
 
+from conftest import allow_local_port
 from test_core import load
 
 
 # ---------- fake HTTP server ------------------------------------------------------------
+_MP = None
+
+
+@pytest.fixture(autouse=True)
+def _monkeypatch_for_fakes(monkeypatch):
+    global _MP
+    _MP = monkeypatch
+    yield
+    _MP = None
+
+
 class Fake:
     def __init__(self, responses):
         self.responses = list(responses)  # (status, body_dict, headers)
@@ -44,6 +56,7 @@ class Fake:
                 pass
 
         self.srv = HTTPServer(("127.0.0.1", 0), H)
+        allow_local_port(_MP, self.srv.server_port)  # getem refuses loopback unless this exact port is named
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.url = f"http://127.0.0.1:{self.srv.server_port}"
 

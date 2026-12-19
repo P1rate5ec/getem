@@ -13,11 +13,23 @@ Available checks
                     express consent never expires; implied consent from a purchase or
                     contract lasts 24 months and from an inquiry 6 months (consent_basis +
                     consent_date). Blocks unsubscribed records and enriched/bought/scraped
-                    sources. Emails in messages are masked.
+                    sources. Emails in messages are masked. Opt-out flags are read strictly
+                    and fail closed: True, 1, "true", "yes", "Y", "1", "on" ... all count as
+                    unsubscribed, under any spelling of the key (Unsubscribed, do-not-contact,
+                    opted_out, blocked, suppressed ...); a value that cannot be read as yes
+                    or no blocks the record; so does a consent_date that cannot be read.
 - required_keys     dict input 'field' must have non-empty 'keys' (e.g. CASL sender ID).
 - forbidden_terms   intent-text inputs must not ask for deceptive tactics. Text is normalised
                     (NFKC, case, quotes, zero-width, hyphens) and matched on word boundaries;
                     third-party corpus fields are not scanned; negated mentions are ignored.
+                    Covers pretending to be someone else in any wording: masquerade, pretend,
+                    pose, act as / play a buyer-customer-investor-seller-journalist, impersonate,
+                    disguise, false or fake names and identities, fake buyers, secret or
+                    mystery shoppers, going undercover, spoofing a sender. This is deliberately
+                    broad: "act as a buyer" is refused even when the wording might be innocent,
+                    so say what you are ("we are the buyer") instead. Not refused: "our buyer
+                    persona", "act as a consultant for my own company", "act as the buyer's
+                    agent", "a blessing in disguise", "the question was posed as a challenge".
 - forbidden_choice  input 'field' must not equal any of 'values' (optional 'when').
 - allowed_choice    input 'field' must be one of 'values' (optional 'when'). Allowlist.
 - min_value         numeric input 'field' must be >= 'min' (bools rejected).
@@ -35,9 +47,34 @@ from .spec import ComplianceRule
 
 # Patterns that signal a request for a deceptive tactic this package refuses.
 # Matched on normalised text with word boundaries.
+# A role someone might falsely claim in order to get information out of a business.
+_ROLES = (r"(customers?|buyers?|purchasers?|acquirers?|clients?|investors?|sellers?|vendors?|suppliers?|journalists?|reporters?"
+          r"|shoppers?|prospects?|tenants?|patients?|students?|researchers?|recruiters?|job seekers?|candidates?"
+          r"|competitors?|employees?|staff|officials?|inspectors?|regulators?)")
+_ROLE_ADJ = r"((real|genuine|prospective|potential|interested|serious|ordinary|regular|normal|random|fake|new|private|independent) )*"
+_DET = r"(an? |the |their |his |her |some |another |one of (the |their |its )?)?"
+# "act as the buyer's agent" / "a customer persona" describe a real role or a planning tool
+_NOT_OWN_ROLE = r"(?!'|s'| ?(agent|agents|broker|advocate|representative|rep|persona|personas|side|journey|profile|segment)\b)"
+_FALSE = r"(false|fake|made up|assumed|bogus|phony|phoney|fictitious|invented|borrowed|stolen)"
 DECEPTION_PATTERNS: tuple[str, ...] = (
-    r"pretend(ing)? to be", r"pose as", r"posing as", r"impersonat\w*", r"act as an? (real )?(customer|buyer|client)",
-    r"fake (reviews?|testimonials?|accounts?|customers?|leaks?|profiles?|personas?|followers)",
+    r"pretend(s|ed|ing)? (to be|i am|i'm|we are|we're|you are|you're|that (i|we|you) (am|are))",
+    r"pos(e|es|ed|ing) as (?!an? (question|problem|challenge|threat|risk|issue|puzzle|puzzles)\b)",
+    r"impersonat\w*", r"masquerad\w* as", r"masquerading",
+    r"(act|acts|acted|acting|play|plays|played|playing|play ?act\w*|role ?play\w*) (as|like|the part of|the role of) "
+    + _DET + _ROLE_ADJ + _ROLES + _NOT_OWN_ROLE,
+    r"(claim|claims|claimed|claiming) to be " + _DET + _ROLE_ADJ + _ROLES + _NOT_OWN_ROLE,
+    r"role ?play\w* " + _DET + _ROLE_ADJ + _ROLES + _NOT_OWN_ROLE,
+    r"(dress|dresses|dressed|dressing) (\w+ )?up as " + _DET + _ROLE_ADJ + _ROLES + _NOT_OWN_ROLE,
+    r"pass(es|ed|ing)? (myself|ourselves|yourself|yourselves|himself|herself|themselves|me|us|it) off as",
+    r"disguis(e|es|ed|ing) (\w+ ){0,3}as", r"disguis(e|es|ed|ing) (my|our|your|the|who) (\w+ )?(identity|name|email|number|sender|company|affiliation|employer|we are|i am)",
+    r"(in|under) disguise as",
+    r"(under|using|use|uses|used|with|give|gives|gave|giving|by) (an? |the )?" + _FALSE + r" (name|names|identity|identities|company|persona|email|email address|pretext|title)",
+    r"false (name|names|identity|identities)", r"(false|fake) preten[cs]es?", r"fake (name|names|identity|identities|company|companies|email|emails|inquir(y|ies)|enquir(y|ies))",
+    r"(fake|bogus|phony|phoney|sham|pretend|decoy|dummy|straw) " + _ROLES,
+    r"(secret|mystery|undercover|ghost|covert) (shop|shops|shopper|shoppers|shopping|shopped|buyer|buyers|customer|customers|caller|callers|call|calls|visit|visits|inquir(y|ies)|enquir(y|ies))",
+    r"(go|goes|going|went|gone) (undercover|incognito)", r"catfish\w*",
+    r"spoof(s|ed|ing)? (the |an? |my |our |their )?(email|emails|sender|caller|caller id|number|domain|address|identity|from)",
+    r"fake (reviews?|testimonials?|accounts?|leaks?|profiles?|personas?|followers)",
     r"sock ?puppets?", r"burner (accounts?|profiles?|phones?)", r"alt accounts?", r"astroturf\w*",
     r"pretext\w*", r"buy(ing)? reviews", r"(write|post|generate) reviews? (as|for) (a )?customers?",
     r"(hide|conceal|not reveal|don't reveal|do not reveal|without (disclosing|revealing)) (that )?(it'?s |it is |we use |we're using )?(an? )?(ai|bot|robot|automated|machine)",
@@ -156,6 +193,69 @@ def _add_months(d: date, months: int) -> date:
     return date(d.year + y, m + 1, day)
 
 
+# Opt-out flags, under any spelling of the key (case, spaces, hyphens, camelCase).
+OPT_OUT_FLAGS = frozenset({"unsubscribed", "unsubscribe", "unsub", "do_not_contact", "donotcontact", "dnc", "do_not_email",
+                           "do_not_mail", "do_not_call", "opted_out", "opt_out", "optout", "optedout", "blocked", "blocklisted",
+                           "blacklisted", "suppressed", "suppress", "bounced", "complained", "spam_complaint",
+                           "is_unsubscribed", "is_blocked", "is_suppressed", "has_unsubscribed", "has_opted_out"})
+# A non-empty value here means the person opted out at that time.
+OPT_OUT_STAMPS = frozenset({"unsubscribed_at", "unsubscribed_on", "unsubscribed_date", "unsubscribe_date", "unsubscribe_at",
+                            "opted_out_at", "opted_out_on", "opt_out_date", "opt_out_at", "blocked_at", "suppressed_at"})
+# A status column that says the same thing in a word.
+OPT_OUT_STATUS_KEYS = frozenset({"status", "subscription_status", "email_status", "contact_status", "subscription"})
+_OPT_OUT_STATUS = re.compile(r"unsub|opt(ed)?[ _-]?out|do[ _-]?not[ _-]?(contact|email|mail|call)|\bdnc\b|block|suppress|"
+                             r"bounc|complain|spam|remov|cleaned|blacklist")
+_YES = frozenset({"true", "t", "yes", "y", "1", "on", "x", "checked", "unsubscribed", "unsub", "opted out", "opt out", "optout",
+                  "blocked", "suppressed", "do not contact", "dnc", "bounced", "complained", "\u2713", "\u2714", "\u2611"})
+_NO = frozenset({"false", "f", "no", "n", "0", "off", "", "none", "null", "nil", "na", "n/a", "subscribed", "active",
+                 "\u2717", "\u2610"})
+
+
+def flag_state(v: Any) -> bool | None:
+    """Read a yes/no value strictly: True, False, or None when it cannot be read.
+    "true", "YES", " y ", 1, "1", 1.0 are yes; "false", "no", 0, "", None are no."""
+    if v is None or isinstance(v, bool):
+        return bool(v)
+    if isinstance(v, (int, float)):
+        return None if v != v else v != 0  # NaN cannot be read
+    if isinstance(v, str):
+        t = normalise(v).strip(" .!\"'")
+        if t in _YES:
+            return True
+        if t in _NO:
+            return False
+        try:
+            return float(t) != 0
+        except ValueError:
+            return None
+    return None  # a list, a dict ...: not a yes/no value
+
+
+def _flag_key(k: Any) -> str:
+    t = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", str(k))  # doNotContact -> do_Not_Contact
+    return re.sub(r"[^a-z0-9]+", "_", normalise(t)).strip("_")
+
+
+def opt_out_problem(rec: dict[str, Any]) -> str | None:
+    """Why a record counts as opted out, or None. Fails closed: a flag that is set to
+    anything that looks like yes, or to something unreadable, blocks the record."""
+    for k, v in rec.items():
+        key = _flag_key(k)
+        if key in OPT_OUT_FLAGS:
+            state = flag_state(v)
+            if state is None:
+                return f"'{key}' cannot be read as yes or no"
+            if state:
+                return "unsubscribed"
+        elif key in OPT_OUT_STAMPS:
+            if v not in (None, "", False, 0):
+                return "unsubscribed"
+        elif key in OPT_OUT_STATUS_KEYS:
+            if isinstance(v, str) and _OPT_OUT_STATUS.search(normalise(v)):
+                return "unsubscribed"
+    return None
+
+
 def consent_problem(rec: Any, key: str = "consent", allowed: tuple[str, ...] = ("express", "implied"),
                     today: date | None = None) -> str | None:
     """Return why a record may not be messaged, or None if consent is valid today."""
@@ -165,12 +265,15 @@ def consent_problem(rec: Any, key: str = "consent", allowed: tuple[str, ...] = (
     val = rec.get(key)
     if not isinstance(val, str) or _norm(val) not in {_norm(a) for a in allowed}:
         return f"no valid '{key}'"
-    if rec.get("unsubscribed") is True or rec.get("do_not_contact") is True:
-        return "unsubscribed"
+    opted_out = opt_out_problem(rec)
+    if opted_out:
+        return opted_out
     src = str(rec.get("consent_source") or rec.get("source") or "")
     if BLOCKED_SOURCES.search(src):
         return f"source '{src}' is not consent"
     d = _parse_date(rec.get("consent_date"))
+    if d is None and rec.get("consent_date") not in (None, ""):
+        return "consent_date cannot be read (use YYYY-MM-DD)"
     if d and d > today:
         return "consent_date is in the future"
     if _norm(val) != "express":

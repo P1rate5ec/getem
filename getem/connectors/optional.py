@@ -117,8 +117,22 @@ def scrapling_fetch(urls: Any, max_chars: int = 15000, **_: Any) -> list[dict[st
         if wait > 0:
             time.sleep(wait)
         try:
+            # Scrapling opens its own connection, so the address rules are checked here first
+            # and it is told not to follow redirects: a redirect is handed to the stdlib
+            # fetcher, which re-checks every hop (getem/core/http.py).
+            _http.check_url(u)
             page = Fetcher.get(u, stealthy_headers=False, impersonate=None, timeout=30, retries=1,
-                               headers={"User-Agent": _http.user_agent(), "Accept": "text/html,text/plain"})
+                               follow_redirects=False,
+                               headers={"User-Agent": _http.user_agent(u), "Accept": "text/html,text/plain"})
+        except _http.HTTPError as e:
+            row["note"] = f"not fetched: {str(e)[:160]}"
+            continue
+        except TypeError as e:
+            if "follow_redirects" not in str(e):
+                row["note"] = f"{type(e).__name__}: {str(e)[:120]}"
+                continue
+            out[-1] = row = _stdlib_fetch([u], max_chars, "this Scrapling cannot switch redirects off: used the stdlib fetcher")[0]
+            continue
         except Exception as e:
             row["note"] = f"{type(e).__name__}: {str(e)[:120]}"
             continue
@@ -126,12 +140,16 @@ def scrapling_fetch(urls: Any, max_chars: int = 15000, **_: Any) -> list[dict[st
             last_hit[host] = time.monotonic()
             row["retrieved_at"] = _now()
         status = getattr(page, "status", None)
+        if isinstance(status, int) and 300 <= status < 400:
+            out[-1] = row = _stdlib_fetch([u], max_chars, "redirect: followed by the stdlib fetcher")[0]
+            continue
         row["status"] = status
         final = str(getattr(page, "url", "") or u)
         if final != u:
             row["final_url"] = final
             try:
-                final_ok = (final.startswith(("http://", "https://")) and net_allowed(final)[0] and allowed(final))
+                final_ok = (final.startswith(("http://", "https://")) and net_allowed(final)[0]
+                            and bool(_http.check_url(final)) and allowed(final))
             except Exception:
                 final_ok = False
             if not final_ok:
@@ -315,8 +333,9 @@ def changedetection_diff(watch: Any = None, tag: str = "", limit: int = 10, max_
     api = base + "/api/v1"
 
     def call(path: str, parse: str = "json", **params: Any) -> Any:
-        return _http.request(api + path, params=params or None, secret_headers=secret, parse=parse,
-                             retries=1, timeout=30)
+        with _http.local_service(base):  # the configured changedetection.io host:port only
+            return _http.request(api + path, params=params or None, secret_headers=secret, parse=parse,
+                                 retries=1, timeout=30)
 
     try:
         watches = call("/watch", tag=tag or None)
