@@ -2,6 +2,8 @@
 
 'getem watch <method>' does one run and stores it (put it in cron or a systemd timer
 for a daily radar). '--every HOURS' keeps the process running and repeats the run.
+For the Roll-Up Radar each run also catches up on missed feed days and keeps the gap
+ledger and the feed archive (see radar_ops.py).
 The input comes from, in order: --input, the saved watch input
 ('getem watch <method> --input f.json --save'), the method's own live default (the
 Roll-Up Radar follows the daily feed), the method's bundled example.
@@ -12,6 +14,7 @@ source that was down or a run that could not be saved ends with a non-zero exit 
 
 from __future__ import annotations
 
+import sys
 import time
 from typing import Any, Callable
 
@@ -56,7 +59,10 @@ def run_forever(method: str, every_hours: float, *, on_result: Callable[[dict[st
         code = r["exit_code"]
         n += 1
         if on_result:
-            on_result(r)
+            try:
+                on_result(r)
+            except Exception as e:  # a failure to show one result must not end the schedule either
+                print(f"watch: could not show the run result: {type(e).__name__}: {e}", file=sys.stderr)
         if r["status"] == "usage" or (max_runs is not None and n >= max_runs):
             return code
         sleep(interval)
