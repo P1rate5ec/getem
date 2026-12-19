@@ -234,7 +234,7 @@ def signals_to_csv(signals: list[dict[str, Any]]) -> str:
         row = [s.get("signal_id"), s.get("method"), s.get("kind"), s.get("key"), s.get("trade"), s.get("score"),
                s.get("first_seen"), s.get("last_seen"), s.get("outcome"), reasons, sources]
         # neutralise spreadsheet formulas in cells that came from outside data
-        w.writerow(["" if c is None else ("'" + c if isinstance(c, str) and c[:1] in "=+-@" else c) for c in row])
+        w.writerow(["" if c is None else ("'" + c if isinstance(c, str) and c.lstrip()[:1] in ("=", "+", "-", "@") else c) for c in row])
     return buf.getvalue()
 
 

@@ -44,6 +44,8 @@ DECEPTION_PATTERNS: tuple[str, ...] = (
     r"undisclosed (ai|bot|automation)", r"voice clon\w*", r"clone (his|her|their|a) voice",
     r"bypass(ing)? captcha", r"evad(e|ing) (a )?ban", r"scrape logged[ -]in", r"wrong on purpose",
     r"de-?anonymi[sz]\w* (visitors|users)", r"reverse[ -]ip (lookup|identification)",
+    # the Roll-Up Radar reel's cold pretext email to trade shops
+    r"how many (people|buyers|firms|investors|companies|groups) (have |has )?(tried|offered|wanted|asked) to buy",
 )
 _NEGATION = re.compile(r"\b(no|not|never|without|avoid|avoiding|don't|do not|won't|refuse|anti|stop)\b[\w' ]{0,25}$")
 _ZW = dict.fromkeys(map(ord, "\u200b\u200c\u200d\u2060\ufeff\u00ad"), None)
@@ -53,10 +55,22 @@ IMPLIED_MONTHS = {"purchase": 24, "contract": 24, "implied": 24, "existing_busin
                   "inquiry": 6, "enquiry": 6}
 
 
+# Cyrillic and Greek letters that look like Latin ones (after casefold).
+_CONFUSABLES = str.maketrans({
+    "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "х": "x", "у": "y", "і": "i", "ј": "j", "ѕ": "s",
+    "к": "k", "м": "m", "т": "t", "в": "b", "н": "h", "ԁ": "d", "ɡ": "g", "ӏ": "l",
+    "α": "a", "ο": "o", "ε": "e", "ι": "i", "κ": "k", "ν": "v", "ρ": "p", "τ": "t", "υ": "u", "χ": "x",
+})
+
+
 def normalise(text: str) -> str:
-    t = unicodedata.normalize("NFKC", text).translate(_ZW).casefold()
-    t = t.replace("\u2019", "'").replace("\u2018", "'").replace("\u201c", '"').replace("\u201d", '"')
-    t = re.sub(r"[\u2010-\u2015\-_]+", " ", t)
+    t = unicodedata.normalize("NFKC", text).translate(_ZW)
+    # drop invisible format characters (bidi marks, variation selectors, ...) and combining marks
+    t = "".join(ch for ch in t if unicodedata.category(ch) not in ("Cf", "Mn", "Me"))
+    t = t.casefold().translate(_CONFUSABLES)
+    t = (t.replace("\u2019", "'").replace("\u2018", "'").replace("\u02bc", "'")
+         .replace("\u201c", '"').replace("\u201d", '"'))
+    t = re.sub(r"[\u2010-\u2015\u2212\-_]+", " ", t)
     return re.sub(r"\s+", " ", t)
 
 

@@ -95,7 +95,7 @@ class LocalBusinessSiteOutreachTool(Tool):
         ),
         video_url='https://www.instagram.com/reel/DgXplbuRZBs/',
         video_date='Nov 30, 2026',
-        tags=('agency', 'local-business', 'sales'),
+        tags=('agency', 'local-business', 'sales', 'outreach'),
         sota=('End-to-end: scrape → qualify (no site / bad site / low reviews) → generate a live demo on a '
  'subdomain → personalised outreach → hosting retainer. Best existing implementation: [SitePitch '
  '(find businesses without websites, deploy demo '

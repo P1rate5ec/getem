@@ -248,6 +248,8 @@ class Runner:
 
     # -- analyze --------------------------------------------------------------
     def analyze(self, step: Step) -> StepResult:
+        # analyzer output is derived from user and connector data: fence it in prompts too
+        self.untrusted.add(step.name)
         hook = getattr(self.tool, f"analyze_{step.name}", None)
         if callable(hook):
             return StepResult(step.name, "analyze", "ok", hook(self.ctx), source="hook")

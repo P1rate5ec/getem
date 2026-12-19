@@ -60,6 +60,12 @@ MIGRATIONS: tuple[str, ...] = (
         action TEXT NOT NULL, detail_json TEXT NOT NULL DEFAULT '{}');
     CREATE TABLE settings (key TEXT PRIMARY KEY, value_json TEXT NOT NULL, updated_at TEXT NOT NULL);
     """,
+    # v2: REPLACE INTO does not fire the DELETE trigger, so guard inserts as well.
+    """
+    CREATE TRIGGER runs_no_replace BEFORE INSERT ON runs
+        WHEN EXISTS (SELECT 1 FROM runs WHERE run_id = NEW.run_id)
+        BEGIN SELECT RAISE(ABORT, 'runs are append-only'); END;
+    """,
 )
 SCHEMA_VERSION = len(MIGRATIONS)
 RUN_STATUSES = ("ok", "partial", "blocked", "invalid", "error")
@@ -67,7 +73,7 @@ OUTCOMES = ("pending", "confirmed", "false")
 APPROVAL_STATUSES = ("pending", "approved", "rejected", "expired")
 APPROVAL_TTL_DAYS = 14
 
-_SECRET = re.compile(r"sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|github_pat_\w+|AKIA[0-9A-Z]{12,}"
+_SECRET = re.compile(r"sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|github_" r"pat_\w+|AKIA[0-9A-Z]{12,}"
                      r"|Bearer\s+[A-Za-z0-9._~+/=-]{8,}")
 _SECRET_KV = re.compile(r'(?i)((?:api[_-]?key|token|secret|password|authorization)\\?"?\s*[:=]\s*\\?"?)[^\s",}\\]{6,}')
 

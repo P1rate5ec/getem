@@ -86,7 +86,7 @@ class ReferralOutreachTool(Tool):
         ),
         video_url='https://www.instagram.com/reel/DeNjir4xlrG/',
         video_date='Oct 7, 2026',
-        tags=('career', 'networking'),
+        tags=('career', 'networking', 'outreach'),
         sota=('RAG-personalised connection notes, alumni/HR finding, auto-send (risky). Best existing '
  'implementation: '
  '[FarzamHejaziK/claude-linkedin-assistant](https://github.com/FarzamHejaziK/claude-linkedin-assistant) '
