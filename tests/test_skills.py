@@ -134,7 +134,7 @@ def test_no_stale_wording_in_any_skill_file(pattern, why):
 
 def test_every_getem_command_in_a_skill_is_a_real_subcommand():
     real = {"list", "describe", "example", "run", "watch", "history", "signals", "outcome", "approve", "serve", "mcp",
-            "doctor"}
+            "doctor", "recheck"}
     used = set()
     for p in md_files():
         text = p.read_text(encoding="utf-8")

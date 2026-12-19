@@ -33,6 +33,7 @@ getem watch pe-rollup-radar --offline          # demo on the bundled sample; sch
 getem history pe-rollup-radar --weeks 8        # runs, top signals and trades by ISO week
 getem signals pe-rollup-radar --format csv     # the running sheet
 getem outcome <signal_id> confirmed --note "press release"   # or: false
+getem recheck pe-rollup-radar --limit 25       # daily: look for a Form D filed since each pending name was first seen (exit 5 = SEC not reachable)
 ```
 
 Without installing, use 'python -m getem' instead of 'getem'. Starter input: assets/example-input.json.
@@ -57,6 +58,8 @@ Exit codes: 0 done; 5 partial (tell the user which data was missing, from the Da
 | pe_signals | list | no ([]) | PE or investment-banking background you found yourself: [{domain, note, source_url}]. |
 | check_limit | int | no (25) | Most flagged names to look up live per run (0 = no live lookups). |
 | min_score | int | no (1) | Only publish signals at or above this score (1-10). |
+| filing_first | str | no ("auto") | Filing-first search of recent Form D filings by trade and platform words: auto (live-feed runs with GETEM_CONTACT set), on or off. |
+| filing_days | int | no (30) | Filing-first search window: Form D filings from this many days up to the feed date. |
 
 ## Manual path (no app)
 
@@ -96,6 +99,7 @@ A Markdown report with: run status, compliance results, a data-completeness tabl
 
 - A newly registered name is a weak hint. Most flagged names are ordinary local businesses, not private-equity roll-ups.
 - Low volume: the test day gave one or two candidates out of about 15,000 new .com names. Trends need weeks of history.
+- Form D matching: a full-name match is strong; an initials match ("GGG I LLC" for Guild Garage Group) is weak and needs a corroborating fact. Fund and asset-manager names with the same initials never match. A replay of an old day counts only filings made on or before it; later ones are listed as "filed later".
 - Registrant identity is redacted in RDAP. getem reads only the registration date and the registrar.
 - Form D matching by initials is loose (three-letter names collide); always open the filing. Many funds never file a Form D under the brand name.
 - Private-equity or banking background counts only when you supply it as evidence; getem never looks people up.

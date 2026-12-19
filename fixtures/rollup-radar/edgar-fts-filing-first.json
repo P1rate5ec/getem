@@ -1,0 +1,314 @@
+{
+  "_note": "Canned test fixture written by hand in the shape of an SEC EDGAR full-text search answer (efts.sec.gov/LATEST/search-index) for a filing-first query. Not a capture of a live response: every name, CIK and accession number is made up.",
+  "took": 15,
+  "timed_out": false,
+  "hits": {
+    "total": {
+      "value": 10,
+      "relation": "eq"
+    },
+    "max_score": 5.0,
+    "hits": [
+      {
+        "_index": "edgar_file",
+        "_id": "0009990000-26-000001:primary_doc.xml",
+        "_score": 5.0,
+        "_source": {
+          "ciks": [
+            "0009990001"
+          ],
+          "display_names": [
+            "Apex Roofing Partners Holdings, LLC  (CIK 0009990001)"
+          ],
+          "root_forms": [
+            "D"
+          ],
+          "form": "D",
+          "file_type": "D",
+          "file_date": "2026-12-10",
+          "adsh": "0009990000-26-000001",
+          "biz_locations": [
+            "Austin, TX"
+          ],
+          "inc_states": [
+            "DE"
+          ],
+          "sics": [],
+          "items": [
+            "06b"
+          ]
+        }
+      },
+      {
+        "_index": "edgar_file",
+        "_id": "0009990000-26-000002:primary_doc.xml",
+        "_score": 5.0,
+        "_source": {
+          "ciks": [
+            "0009990002"
+          ],
+          "display_names": [
+            "Summit Dental Group Fund II, L.P.  (CIK 0009990002)"
+          ],
+          "root_forms": [
+            "D"
+          ],
+          "form": "D",
+          "file_type": "D",
+          "file_date": "2026-12-08",
+          "adsh": "0009990000-26-000002",
+          "biz_locations": [
+            "New York, NY"
+          ],
+          "inc_states": [
+            "DE"
+          ],
+          "sics": [],
+          "items": [
+            "06b"
+          ]
+        }
+      },
+      {
+        "_index": "edgar_file",
+        "_id": "0009990000-26-000003:primary_doc.xml",
+        "_score": 5.0,
+        "_source": {
+          "ciks": [
+            "0009990003"
+          ],
+          "display_names": [
+            "Lone Star HVAC Group Co-Invest LP  (CIK 0009990003)"
+          ],
+          "root_forms": [
+            "D"
+          ],
+          "form": "D",
+          "file_type": "D",
+          "file_date": "2026-12-09",
+          "adsh": "0009990000-26-000003",
+          "biz_locations": [
+            "Houston, TX"
+          ],
+          "inc_states": [
+            "DE"
+          ],
+          "sics": [],
+          "items": [
+            "06b"
+          ]
+        }
+      },
+      {
+        "_index": "edgar_file",
+        "_id": "0009990000-26-000004:primary_doc.xml",
+        "_score": 5.0,
+        "_source": {
+          "ciks": [
+            "0009990004"
+          ],
+          "display_names": [
+            "Bitcoin Plumbing Group Inc  (CIK 0009990004)"
+          ],
+          "root_forms": [
+            "D"
+          ],
+          "form": "D",
+          "file_type": "D",
+          "file_date": "2026-12-05",
+          "adsh": "0009990000-26-000004",
+          "biz_locations": [
+            "Miami, FL"
+          ],
+          "inc_states": [
+            "DE"
+          ],
+          "sics": [],
+          "items": [
+            "06b"
+          ]
+        }
+      },
+      {
+        "_index": "edgar_file",
+        "_id": "0009990000-26-000005:primary_doc.xml",
+        "_score": 5.0,
+        "_source": {
+          "ciks": [
+            "0009990005"
+          ],
+          "display_names": [
+            "Alliance Roofing LLC  (CIK 0009990005)"
+          ],
+          "root_forms": [
+            "D"
+          ],
+          "form": "D",
+          "file_type": "D",
+          "file_date": "2026-12-04",
+          "adsh": "0009990000-26-000005",
+          "biz_locations": [
+            "Tulsa, OK"
+          ],
+          "inc_states": [
+            "DE"
+          ],
+          "sics": [],
+          "items": [
+            "06b"
+          ]
+        }
+      },
+      {
+        "_index": "edgar_file",
+        "_id": "0009990000-26-000006:primary_doc.xml",
+        "_score": 5.0,
+        "_source": {
+          "ciks": [
+            "0009990001"
+          ],
+          "display_names": [
+            "Apex Roofing Partners Holdings, LLC  (CIK 0009990001)"
+          ],
+          "root_forms": [
+            "D"
+          ],
+          "form": "D/A",
+          "file_type": "D/A",
+          "file_date": "2026-12-15",
+          "adsh": "0009990000-26-000006",
+          "biz_locations": [
+            "Austin, TX"
+          ],
+          "inc_states": [
+            "DE"
+          ],
+          "sics": [],
+          "items": [
+            "06b"
+          ]
+        }
+      },
+      {
+        "_index": "edgar_file",
+        "_id": "0009990000-26-000007:primary_doc.xml",
+        "_score": 5.0,
+        "_source": {
+          "ciks": [
+            "0009990007"
+          ],
+          "display_names": [
+            "Coastal Pool Brands, Inc.  (CIK 0009990007)"
+          ],
+          "root_forms": [
+            "D"
+          ],
+          "form": "D",
+          "file_type": "D",
+          "file_date": "2026-12-20",
+          "adsh": "0009990000-26-000007",
+          "biz_locations": [
+            "Tampa, FL"
+          ],
+          "inc_states": [
+            "FL"
+          ],
+          "sics": [],
+          "items": [
+            "06b"
+          ]
+        }
+      },
+      {
+        "_index": "edgar_file",
+        "_id": "0009990000-26-000008:primary_doc.xml",
+        "_score": 5.0,
+        "_source": {
+          "ciks": [
+            "0009990008"
+          ],
+          "display_names": [
+            "Granite Plumbing Group LLC  (CIK 0009990008)"
+          ],
+          "root_forms": [
+            "D"
+          ],
+          "form": "D",
+          "file_type": "D",
+          "file_date": "2026-12-11",
+          "adsh": "0009990000-26-000008",
+          "biz_locations": [
+            "Denver, CO"
+          ],
+          "inc_states": [
+            "DE"
+          ],
+          "sics": [],
+          "items": [
+            "06b"
+          ]
+        }
+      },
+      {
+        "_index": "edgar_file",
+        "_id": "0009990000-26-000009:primary_doc.xml",
+        "_score": 5.0,
+        "_source": {
+          "ciks": [
+            "0009990009"
+          ],
+          "display_names": [
+            "Evergreen Landscape Partners Real Estate LLC  (CIK 0009990009)"
+          ],
+          "root_forms": [
+            "D"
+          ],
+          "form": "D",
+          "file_type": "D",
+          "file_date": "2026-12-03",
+          "adsh": "0009990000-26-000009",
+          "biz_locations": [
+            "Portland, OR"
+          ],
+          "inc_states": [
+            "OR"
+          ],
+          "sics": [],
+          "items": [
+            "06b"
+          ]
+        }
+      },
+      {
+        "_index": "edgar_file",
+        "_id": "0009990000-26-000010:ex99.htm",
+        "_score": 5.0,
+        "_source": {
+          "ciks": [
+            "0009990010"
+          ],
+          "display_names": [
+            "Unrelated Public Co  (CIK 0009990010)"
+          ],
+          "root_forms": [
+            "8-K"
+          ],
+          "form": "8-K",
+          "file_type": "EX-99.1",
+          "file_date": "2026-12-02",
+          "adsh": "0009990000-26-000010",
+          "biz_locations": [
+            "New York, NY"
+          ],
+          "inc_states": [
+            "DE"
+          ],
+          "sics": [],
+          "items": [
+            "06b"
+          ]
+        }
+      }
+    ]
+  }
+}

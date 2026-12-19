@@ -1,4 +1,4 @@
-"""getem: list | describe | example | run | watch | history | signals | outcome | approve | serve | mcp | doctor
+"""getem: list | describe | example | run | watch | recheck | history | signals | outcome | approve | serve | mcp | doctor
 
 Every command calls getem.service; the process exit code is the service exit code:
 0 ok, 1 step error, 2 usage/config error, 3 blocked by a compliance check, 4 invalid
@@ -375,6 +375,26 @@ def _cmd_outcome(args) -> int:
     return 0
 
 
+def _cmd_recheck(args) -> int:
+    r = service.recheck_form_d(args.method, limit=args.limit, offline=args.offline, surface="cli")
+    d = r["data"]
+    if d is None:
+        return _fail(r)
+    if args.json:
+        print(_json(r))
+        return int(r["exit_code"])
+    print(f"[{r['status']}] Form D re-check for {d['method']} as of {d['as_of']}: {d['pending']} pending signal(s), "
+          f"{d['due']} due, {d['checked']} checked, {len(d['updated'])} updated, {d['remaining']} left for the next run")
+    rows = [[u["key"], u["first_seen"], f["filed"], f["days_after_first_seen"], f["match_kind"], f["entity"],
+             f"{u['score_before']} -> {u['score_after']}"] for u in d["updated"] for f in u["filings"]]
+    if rows:
+        print(_table(rows, ["KEY", "FIRST SEEN", "FORM D FILED", "DAYS AFTER", "MATCH", "FILER", "SCORE"]))
+    for k, v in d["sources_down"].items():
+        print(f"SOURCE DOWN: {k}: {v}")
+    _notes(r, args.quiet)
+    return int(r["exit_code"])
+
+
 def _cmd_approve(args) -> int:
     if not args.approval_id:
         r = service.list_approvals(None if args.all else "pending")
@@ -558,6 +578,14 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--date", metavar="YYYY-MM-DD", help="date of the first public announcement (with 'confirmed')")
     a.add_argument("--proof", metavar="URL", help="http(s) link that proves the outcome")
     a.set_defaults(fn=_cmd_outcome)
+
+    a = sub.add_parser("recheck", help="re-check stored pending radar signals for a Form D filed since they were first seen")
+    a.add_argument("method", nargs="?", default="pe-rollup-radar")
+    a.add_argument("--limit", type=int, default=25, help="most signals to re-check in this run (the rest are next in line)")
+    a.add_argument("--offline", action="store_true", help="make no SEC calls (reports partial: nothing was checked)")
+    a.add_argument("--json", action="store_true")
+    a.add_argument("--quiet", "-q", action="store_true")
+    a.set_defaults(fn=_cmd_recheck)
 
     a = sub.add_parser("approve", help="review outbound drafts (nothing is ever sent by getem)")
     a.add_argument("approval_id", nargs="?", help="omit to list what is pending")

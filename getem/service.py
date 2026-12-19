@@ -472,6 +472,35 @@ def set_watch_input(method: str, data: Any, surface: str = "python") -> dict[str
     return envelope("ok", {"method": tool.slug, "saved": True})
 
 
+# -- re-check stored signals for a Form D filed later ---------------------------------------
+
+def recheck_form_d(method: str = "pe-rollup-radar", *, limit: int = 25, offline: bool = False,
+                   surface: str = "python") -> dict[str, Any]:
+    """Walk the stored pending Roll-Up Radar signals and look for a Form D filed since each
+    was first seen (getem.formd.recheck_signals). A match adds dated evidence, sets
+    form_d_filed_on and raises the score through the normal upsert; nothing is ever lowered.
+    Safe to run daily. 'partial' when the SEC could not be asked about every due signal."""
+    from . import formd
+    try:
+        tool = _tool(method)
+    except UnknownToolError as e:
+        return _usage(str(e.args[0]))
+    if tool.slug != formd.SLUG:
+        return _usage(f"the Form D re-check only exists for '{formd.SLUG}'")
+    try:
+        lim = int(limit)
+    except (TypeError, ValueError):
+        return _usage("limit must be a whole number")
+    if lim < 1:
+        return _usage("limit must be 1 or more")
+    store = _store()
+    data = formd.recheck_signals(store, tool.slug, limit=lim, offline=bool(offline or env.flag("GETEM_OFFLINE")))
+    store.audit("recheck_form_d", {"method": tool.slug, "status": data["status"], "checked": data["checked"],
+                                   "updated": [u["signal_id"] for u in data["updated"]],
+                                   "remaining": data["remaining"], "sources_down": data["sources_down"]}, surface)
+    return envelope(data["status"], data, warnings=[data["note"]] if data["note"] else [])
+
+
 # -- approvals ----------------------------------------------------------------------------
 
 def list_approvals(status: str | None = None) -> dict[str, Any]:

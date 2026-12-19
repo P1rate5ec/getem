@@ -617,25 +617,153 @@ def parse_day(v: Any) -> date | None:
 
 def form_d_queries(cand: dict[str, Any], limit: int = 3) -> list[str]:
     """EDGAR search phrases for a flagged name: the full name, then its initials
-    (e.g. "GGG I LLC" for Guild Garage Group)."""
+    (e.g. "GGG I LLC" for Guild Garage Group). Initials shorter than MATCH_MIN_INITIALS
+    letters are never searched: they collide with too many unrelated filers."""
     name, ini = str(cand.get("name") or "").strip(), str(cand.get("initials") or "")
     qs = [f'"{name}"'] if name else []
-    if len(ini) >= 3:
+    if len(ini) >= MATCH_MIN_INITIALS:
         qs += [f'"{ini} I LLC"', f'"{ini} Holdings"']
     return qs[:limit]
 
 
+# -- Form D entity matching (strict, and every match says why) ---------------------------
+MATCH_MIN_INITIALS = 3
+# Words that only say what legal form a filer has.
+ENTITY_LEGAL_WORDS: frozenset[str] = frozenset((
+    "llc", "lp", "llp", "lllp", "inc", "incorporated", "corp", "corporation", "co", "company", "ltd",
+    "limited", "plc", "pbc", "pllc", "pc"))
+# Words a sponsor adds to a platform's own holding and co-investment entities.
+ENTITY_VEHICLE_WORDS: frozenset[str] = frozenset((
+    "holdings", "holding", "holdco", "parent", "topco", "midco", "intermediate", "buyer", "acquisition",
+    "acquisitions", "acquisitionco", "aggregator", "blocker", "investors", "investor", "invest", "coinvest",
+    "investment", "investments", "rollover", "splitter", "management", "mgmt", "equity", "platform"))
+ENTITY_SERIES_WORDS: frozenset[str] = frozenset(("i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"))
+# Vehicle words that are fine after the whole brand ('Smith Dental Group Investors LLC') but,
+# after bare initials, read as an asset manager's own name ('SDG Management', 'SDG Equity').
+ENTITY_MANAGER_WORDS: frozenset[str] = frozenset((
+    "investors", "investor", "invest", "coinvest", "investment", "investments", "management", "mgmt",
+    "equity", "rollover", "splitter", "aggregator", "blocker"))
+# Words that mark a fund or an asset manager's own vehicle. With initials alone these are
+# almost always an unrelated filer ("SDG Fund II LP" is not Smith Dental Group).
+ENTITY_FUND_WORDS: frozenset[str] = frozenset((
+    "fund", "funds", "capital", "ventures", "venture", "partners", "credit", "income", "growth", "opportunity",
+    "opportunities", "master", "feeder", "offshore", "onshore", "reit", "realty", "trust", "strategies",
+    "strategy", "advisors", "advisers", "asset", "assets", "yield", "lending", "debt", "mezzanine",
+    "secondary", "secondaries", "crypto", "bitcoin", "token", "digital", "estate", "properties", "property",
+    "apartments", "energy", "oil", "gas", "royalty", "minerals", "series", "portfolio", "access", "spv"))
+# After the whole brand name, these extra words still read as the brand's own entity.
+# Fund words are deliberately not here: "Smith Dental Group Fund I LP" is a fund, not the platform.
+ENTITY_NAME_TAIL_WORDS: frozenset[str] = frozenset(("us", "usa", "the"))
+
+
+def entity_tokens(entity: Any) -> list[str]:
+    """Lower-case words of a filer name: 'L.P.' -> 'lp', 'Co-Invest' -> 'co', 'invest'."""
+    return re.findall(r"[a-z0-9]+", str(entity or "").lower().replace(".", "").replace("'", ""))
+
+
+def _tail_word_ok(tok: str, extra: frozenset[str] = frozenset()) -> bool:
+    return (tok in ENTITY_LEGAL_WORDS or tok in ENTITY_VEHICLE_WORDS or tok in ENTITY_SERIES_WORDS
+            or tok in extra or tok.isdigit() or len(tok) == 1)
+
+
+def explain_match(entity: Any, cand: dict[str, Any]) -> dict[str, Any]:
+    """Decide whether a Form D filer is the flagged name, and say why either way.
+
+    Returns {"matched_on", "match_kind", "match_confidence", "match_reason",
+    "needs_corroboration"}. matched_on is 'name', 'initials' or None.
+
+    full_name (strong): the filer's name starts with the brand's words, in order, and the
+        only other words are legal forms or holding-entity words (LLC, LP, Inc, Holdings,
+        Parent, Co-Invest, I, II ...). 'Guild Garage Group Holdings, LLC' matches;
+        'North Texas Roofing Group LLC' does not match texasroofinggroup.com.
+    initials (weak): the filer's name is the brand's initials (three letters or more)
+        followed by at least one series or holding-entity word and nothing else besides
+        legal forms: 'GGG I LLC', 'GGG Holdings LLC'. The initials on their own, or with
+        a fund word ('SDG Fund II LP', 'SDG Capital Partners'), do not match. An initials
+        match is a lead to read, not a fact: needs_corroboration is True."""
+    out: dict[str, Any] = {"matched_on": None, "match_kind": None, "match_confidence": None,
+                           "match_reason": "", "needs_corroboration": False}
+    toks = entity_tokens(entity)
+    if toks and toks[0] == "the":
+        toks = toks[1:]
+    if not toks:
+        out["match_reason"] = "the filer has no name"
+        return out
+    brand = "".join(_flat(w) for w in cand.get("words") or []) or _flat(cand.get("name"))
+    name = str(cand.get("name") or brand)
+    joined = "".join(toks)
+    if brand and len(brand) >= 6:
+        acc, n = "", 0
+        while n < len(toks) and len(acc) < len(brand):
+            acc += toks[n]
+            n += 1
+        if acc == brand:
+            rest = toks[n:]
+            other = [t for t in rest if not _tail_word_ok(t, ENTITY_NAME_TAIL_WORDS)]
+            if not other:
+                tail = f" plus the entity words '{' '.join(rest)}'" if rest else ""
+                out.update(matched_on="name", match_kind="full_name", match_confidence="strong",
+                           match_reason=f"the filer's name is the whole brand '{name}'{tail}")
+                return out
+            out["match_reason"] = (f"the filer's name starts with '{name}' but goes on with other words "
+                                   f"('{' '.join(other)}'), so it reads as a different business")
+            return out
+        if brand in joined:
+            out["match_reason"] = (f"'{name}' is only part of a longer filer name, "
+                                   "so it reads as a different business")
+            return out
+    ini = _flat(cand.get("initials"))
+    if toks[0] == ini and len(ini) < MATCH_MIN_INITIALS:
+        out["match_reason"] = f"only {len(ini)} initials: too short to match on"
+        return out
+    if len(ini) >= MATCH_MIN_INITIALS and toks[0] == ini:
+        rest = toks[1:]
+        fund = [t for t in rest if t in ENTITY_FUND_WORDS or t in ENTITY_MANAGER_WORDS]
+        other = [t for t in rest if not _tail_word_ok(t) and t not in fund]
+        shaped = [t for t in rest if t in ENTITY_VEHICLE_WORDS or t in ENTITY_SERIES_WORDS]
+        up = ini.upper()
+        if fund:
+            out["match_reason"] = (f"starts with the initials {up} but '{' '.join(fund)}' marks a fund or an "
+                                   "asset manager's vehicle, and initials collide across unrelated filers")
+        elif other:
+            out["match_reason"] = f"starts with the initials {up} but goes on with other words ('{' '.join(other)}')"
+        elif not shaped:
+            out["match_reason"] = (f"the initials {up} on their own are not enough: no series or holding-entity "
+                                   "word (I, II, Holdings, Parent ...) follows them")
+        else:
+            out.update(matched_on="initials", match_kind="initials", match_confidence="weak",
+                       needs_corroboration=True,
+                       match_reason=(f"initials only: {up} (for '{name}') followed by '{' '.join(rest)}'. "
+                                     "Initials collide, so this is a lead to read, not a fact: it needs a "
+                                     "corroborating fact (same city, a named officer, the filing text)"))
+        return out
+    out["match_reason"] = f"the filer's name is neither '{name}' nor its initials"
+    return out
+
+
 def match_entity(entity: Any, cand: dict[str, Any]) -> str | None:
-    """'name' when the filer's name holds the whole brand, 'initials' when it starts with
-    the brand's initials as a word of its own, else None."""
-    toks = re.findall(r"[a-z0-9]+", str(entity or "").lower())
-    brand = "".join(cand.get("words") or [])
-    if brand and brand in "".join(toks):
-        return "name"
-    ini = str(cand.get("initials") or "").lower()
-    if len(ini) >= 3 and toks and toks[0] == ini:
-        return "initials"
-    return None
+    """'name' for a full-name match (strong), 'initials' for an initials match (weak, needs
+    a corroborating fact), else None. The rules and the reason are in explain_match."""
+    return explain_match(entity, cand)["matched_on"]
+
+
+def split_as_of(filings: list[dict[str, Any]], as_of: date | None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Split matched filings into (on or before the as-of day, filed later). A filing made
+    after the day being scored is never evidence for that day: it comes back in the second
+    list with 'days_after' set, so a replay of an old day reads exactly as it would have
+    then. With no as-of day everything is 'on or before'. A filing with no date cannot be
+    placed, so it is counted in neither list's evidence: it goes to 'later' with days_after None."""
+    if as_of is None:
+        return [dict(f) for f in filings], []
+    then: list[dict[str, Any]] = []
+    later: list[dict[str, Any]] = []
+    for f in filings:
+        filed = parse_day(f.get("filed"))
+        if filed is not None and filed <= as_of:
+            then.append(dict(f))
+        else:
+            later.append({**f, "days_after": (filed - as_of).days if filed else None})
+    return then, later
 
 
 def _reason(factor: str, points: int, detail: str) -> dict[str, Any]:

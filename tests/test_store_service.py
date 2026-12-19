@@ -762,6 +762,7 @@ def test_every_public_service_function_returns_the_envelope():
         "feed_ledger": service.feed_ledger(RADAR),
         "replay": service.replay(RADAR, str(Path(service.__file__).parent / "data" / "nrd-2026-12-17-sample.txt"),
                                  provider="mock"),
+        "recheck_form_d": service.recheck_form_d(RADAR, offline=True),
         "list_approvals": service.list_approvals(),
         "decide_approval": service.decide_approval(out["data"]["approvals_created"][0], "approve"),
         "doctor": service.doctor(),
