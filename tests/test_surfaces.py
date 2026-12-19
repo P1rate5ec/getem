@@ -36,8 +36,24 @@ BLOCKED_INPUT = {**load("review-tone-signal"), "acknowledge_not_advice": False}
 
 class Client:
     def __init__(self, srv):
+        self.srv = srv
         self.host, self.port = srv.server_address[:2]
         self.token = api.api_token()
+        self.cookie = None
+
+    def login(self):
+        """Log a 'browser' in the way a person does: open the one-time link serve prints."""
+        url = self.srv.new_login_url()
+        status, headers, _ = self.request("GET", url.split(str(self.port), 1)[1], token=False)
+        assert status == 303 and headers["location"] == "/"
+        self.cookie = headers["set-cookie"].split(";", 1)[0]
+        return self.cookie
+
+    def page(self, path, headers=None):
+        """GET a UI page as the logged-in browser (cookie, no bearer token)."""
+        if self.cookie is None:
+            self.login()
+        return self.request("GET", path, headers={"Cookie": self.cookie, **(headers or {})}, token=False)
 
     def request(self, method, path, body=None, headers=None, token=True, raw=None):
         h = dict(headers or {})
@@ -66,7 +82,9 @@ class Client:
         return status, env_
 
     def get(self, path, **kw):
-        return self.json("GET", path, token=False, **kw)
+        # every GET except /api/health needs a login since the security hardening (finding 10)
+        kw.setdefault("token", True)
+        return self.json("GET", path, **kw)
 
     def post(self, path, body, **kw):
         return self.json("POST", path, body, **kw)
@@ -251,7 +269,7 @@ def test_host_and_origin_checks(client):
     assert client.get("/api/methods", headers={"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "no-cors"})[0] == 403
     assert client.get("/api/methods", headers={"Sec-Fetch-Site": "same-site", "Sec-Fetch-Mode": "cors"})[0] == 403
     assert client.post("/api/run", {"method": "x"}, headers={"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate"})[0] == 403
-    assert client.request("GET", "/", headers={"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate"}, token=False)[0] == 200
+    assert client.page("/", headers={"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate"})[0] == 200
     assert client.get("/api/methods", headers={"Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "cors"})[0] == 200
     assert service.history()["data"]["runs"] == []  # none of the refused POSTs ran anything
 
@@ -279,13 +297,14 @@ def test_static_files_and_path_traversal(client):
                  "/static/../templates/index.html", "/static/nope.js", "/static/facets.py", "/../../etc/passwd",
                  "/static/%ff"):
         status, _, body = raw_request(client.port, f"GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{client.port}\r\nConnection: close\r\n\r\n")
-        assert status in (400, 404), (path, status)
+        # 401: a path outside /static is not a static file, and it needs a login first
+        assert status in (400, 401, 404), (path, status)
         assert client.token.encode() not in body and b"def " not in body, path
 
 
 def test_ui_shell_headers_and_no_inline_code(client):
     for path in ("/", "/methods/review-tone-signal", "/runs", "/runs/run_x", "/radar", "/approvals", "/doctor"):
-        status, headers, body = client.request("GET", path, token=False)
+        status, headers, body = client.page(path)
         assert status == 200 and headers["content-type"].startswith("text/html"), path
         csp = headers["content-security-policy"]
         assert "script-src 'self'" in csp and "default-src 'none'" in csp and "unsafe-inline" not in csp and "unsafe-eval" not in csp
@@ -302,10 +321,12 @@ def test_ui_shell_headers_and_no_inline_code(client):
             assert 'src="/static/' in m.group(1) and not m.group(2).strip(), "inline script"
         assert "<style" not in page and " style=" not in page
         assert not re.search(r"""(src|href)=["'](https?:)?//""", page), "external resource"
-        assert f'<meta name="getem-token" content="{client.token}">' in page
-    # the token is only ever in the shell, never in an API answer or a static file
+        # the shell carries the session's CSRF token, never the API token (finding 10)
+        assert re.search(r'<meta name="getem-csrf" content="[A-Za-z0-9_\-]{32,}">', page)
+        assert client.token not in page
+    # the token is never in a page, an API answer or a static file
     for path in ("/api/health", "/api/doctor", "/api/facets", "/static/core.js"):
-        assert client.token.encode() not in client.request("GET", path, token=False)[2]
+        assert client.token.encode() not in client.request("GET", path)[2]
 
 
 def test_web_assets_are_safe_and_self_contained():
@@ -369,7 +390,7 @@ def test_history_signals_and_csv_routes(client, monkeypatch):
     sig = r["data"][0]
     assert client.get("/api/signals?method=demo-radar&min_score=9")[1]["data"] == []
 
-    status, headers, body = client.request("GET", "/api/signals?method=demo-radar&format=csv", token=False)
+    status, headers, body = client.request("GET", "/api/signals?method=demo-radar&format=csv")
     assert status == 200 and headers["content-type"].startswith("text/csv")
     assert "attachment" in headers["content-disposition"]
     lines = body.decode().splitlines()

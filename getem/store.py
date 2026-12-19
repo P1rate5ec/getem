@@ -18,6 +18,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
+from .core import env as _env
 from .core.env import db_path
 
 MIGRATIONS: tuple[str, ...] = (
@@ -285,7 +286,11 @@ class Store:
 
     def __init__(self, path: str | Path | None = None) -> None:
         self.path = Path(path) if path else db_path()
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        if str(self.path) != ":memory:":
+            # owner-only: the folder 700, the database 600 (SQLite gives -wal/-shm the same mode)
+            _env.make_private_dir(self.path.parent)
+            _env.make_private_file(self.path)
+            _env.harden_home_once()
         with self._init_lock:
             self._migrate()
 

@@ -32,7 +32,7 @@ from typing import Any
 
 from . import schema as jsonschema
 from .env import flag, getenv
-from .http import DiskCache, HTTPError, request
+from .http import DiskCache, HTTPError, local_service, request
 
 
 class LLMError(RuntimeError):
@@ -316,7 +316,8 @@ def ollama_reachable(timeout: float = 0.6) -> bool:
     base = ollama_url()
     root = base[:-3] if base.endswith("/v1") else base
     try:
-        d = request(f"{root}/api/tags", timeout=timeout, retries=0)
+        with local_service(base):  # the configured Ollama host:port only (getem/core/http.py)
+            d = request(f"{root}/api/tags", timeout=timeout, retries=0)
         return isinstance(d, dict)
     except Exception:
         return False
@@ -334,6 +335,10 @@ class OllamaProvider(OpenAICompatibleProvider):
                          model=model or getenv("GETEM_OLLAMA_MODEL") or getenv("GETEM_MODEL")
                          or self.DEFAULT_MODEL, **kw)
         self.api_key = ""  # never forward a cloud key to a local endpoint
+
+    def _complete(self, prompt, **kw):  # type: ignore[no-untyped-def]
+        with local_service(self.base_url):  # the configured Ollama host:port only
+            return super()._complete(prompt, **kw)
 
 
 _PROVIDERS: dict[str, type[LLMProvider]] = {

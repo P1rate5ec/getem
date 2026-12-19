@@ -143,7 +143,7 @@ class Hello(Tool):
     assert res.status == "ok" and "Say hi to Bobby" in res.steps[0].output
 
 
-def test_openai_compatible_provider_against_local_server():
+def test_openai_compatible_provider_against_local_server(allow_local):
     seen = {}
 
     class H(BaseHTTPRequestHandler):
@@ -161,6 +161,7 @@ def test_openai_compatible_provider_against_local_server():
             pass
 
     srv = HTTPServer(("127.0.0.1", 0), H)
+    allow_local(srv.server_port)  # getem refuses loopback unless the exact port is named
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
         p = OpenAICompatibleProvider(api_key="test", base_url=f"http://127.0.0.1:{srv.server_port}/v1", model="m", cache=False)
