@@ -1,0 +1,448 @@
+# Roll-Up Radar evaluation set: KNOWN PLATFORMS (positives).
+# ASSEMBLED FROM MEMORY, NOT VERIFIED, FOR REGRESSION ONLY.
+# Brand names of consolidators / roll-up platforms (mostly private-equity backed) as an
+# assistant recalled them in Dec 2026, turned into PLAUSIBLE .com names by squashing the
+# brand name. These are NOT the companies' real domains, the ownership was not checked, and
+# some brands may be misremembered. Do not cite this file as a source about any company.
+# Many names carry no trade word or no platform word on purpose (Neighborly, Aspen Dental):
+# a name filter can never catch those, and they stay in so recall is not flattered.
+# Format: domain <tab> sector. Lines starting with # are ignored.
+# --- home services, HVAC, plumbing, electrical
+apexservicepartners.com	home services
+wrenchgroup.com	home services
+neighborly.com	home services
+authoritybrands.com	home services
+championsgroup.com	home services
+turnpointservices.com	home services
+silaservices.com	home services
+heartlandhomeservices.com	home services
+redwoodservices.com	home services
+southernhomeservices.com	home services
+anyhourgroup.com	home services
+legacyservicepartners.com	home services
+northwindsservicesgroup.com	home services
+leapservicepartners.com	home services
+seacoastservicepartners.com	home services
+libertyservicepartners.com	home services
+p1servicegroup.com	home services
+theseergroup.com	home services
+flintgroup.com	home services
+uniqueindoorcomfort.com	home services
+serviceexperts.com	home services
+horizonservices.com	home services
+goettl.com	home services
+moorehomeservices.com	home services
+righttimegroup.com	home services
+servicelogic.com	hvac
+coolsys.com	hvac
+cretemechanicalgroup.com	hvac
+pueblomechanical.com	hvac
+fidelitybuildingservicesgroup.com	hvac
+airpros.com	hvac
+columbiahomeservices.com	home services
+bluecardinalhomeservicesgroup.com	home services
+empowerbrands.com	home services
+thresholdbrands.com	home services
+premiumservicebrands.com	home services
+bestlifebrands.com	home services
+homefrontbrands.com	home services
+evivebrands.com	home services
+horsepowerbrands.com	home services
+lynxfranchising.com	home services
+homefranchiseconcepts.com	home services
+lentheplumber.com	plumbing
+archkeysolutions.com	electrical
+kelsoindustries.com	hvac
+# --- garage door
+guildgaragegroup.com	garage door
+doorproamerica.com	garage door
+a1garagedoorservice.com	garage door
+# --- roofing, exteriors, windows, remodeling
+infinityhomeservices.com	roofing
+roofingcorpofamerica.com	roofing
+omniaexteriors.com	roofing
+tectaamerica.com	roofing
+valorexteriorpartners.com	roofing
+roofedrightamerica.com	roofing
+northpointroofingsystems.com	roofing
+windownation.com	windows
+leafhome.com	remodeling
+westshorehome.com	remodeling
+greatdayimprovements.com	remodeling
+renuity.com	remodeling
+groundworks.com	foundation
+renovationbrands.com	remodeling
+artisandesigngroup.com	flooring
+interiorlogicgroup.com	flooring
+diverzify.com	flooring
+# --- pest
+certuspest.com	pest
+aptive.com	pest
+pestcoholdings.com	pest
+anticimex.com	pest
+hawxpestcontrol.com	pest
+greenixholdings.com	pest
+foxpestcontrol.com	pest
+environmentalpestservice.com	pest
+senskefamilyofcompanies.com	pest
+# --- landscaping, lawn, tree
+yellowstonelandscape.com	landscaping
+landscapeworkshop.com	landscaping
+marianipremiergroup.com	landscaping
+landcare.com	landscaping
+juniperlandscaping.com	landscaping
+sperberlandscapecompanies.com	landscaping
+unitedlandservices.com	landscaping
+outworxgroup.com	landscaping
+fairwoodbrands.com	landscaping
+monarchlandscapecompanies.com	landscaping
+aspengrovelandscapegroup.com	landscaping
+visterralandscapegroup.com	landscaping
+lmclandscapepartners.com	landscaping
+trugreen.com	lawn
+savatree.com	tree
+# --- fencing, pool
+usfencesolutions.com	fencing
+perimetersolutionsgroup.com	fencing
+superiorfenceandrail.com	fencing
+azureon.com	pool
+poolscouts.com	pool
+premierpoolsandspas.com	pool
+# --- auto: collision, glass, car wash, repair
+calibercollision.com	collision
+crashchampions.com	collision
+classiccollision.com	collision
+joehudsonscollision.com	collision
+vivecollision.com	collision
+collisionright.com	collision
+qualitycollisiongroup.com	collision
+pugetcollision.com	collision
+kaizencollision.com	collision
+drivenbrands.com	auto
+safelite.com	auto glass
+glassamerica.com	auto glass
+mistercarwash.com	car wash
+zipscarwash.com	car wash
+tidalwaveautospa.com	car wash
+whistleexpresscarwash.com	car wash
+mammothholdings.com	car wash
+spotlessbrands.com	car wash
+expresswashconcepts.com	car wash
+gocarwash.com	car wash
+clubcarwash.com	car wash
+sunautotireandservice.com	auto repair
+mavistire.com	auto repair
+leedswestgroups.com	auto repair
+straightawaytireandauto.com	auto repair
+greatwater360autocare.com	auto repair
+fullspeedautomotive.com	auto repair
+# --- restoration, septic, paving, cleaning, facility services
+bluskyrestoration.com	restoration
+atirestoration.com	restoration
+firstonsite.com	restoration
+cottonholdings.com	restoration
+highgroundrestorationgroup.com	restoration
+signalrestoration.com	restoration
+windriverenvironmental.com	septic
+sweepingcorpofamerica.com	paving
+paveamerica.com	paving
+sunlandasphalt.com	paving
+americanpavementpreservation.com	paving
+kbsservices.com	cleaning
+4mbuildingsolutions.com	cleaning
+pritchardindustries.com	cleaning
+marsdenholding.com	cleaning
+citywidefacilitysolutions.com	cleaning
+flagshipfacilityservices.com	cleaning
+hesfacilitiesmanagement.com	cleaning
+# --- fire, security, elevator
+pyebarkerfireandsafety.com	fire
+summitfireandsecurity.com	fire
+impactfireservices.com	fire
+fortisfireandsafety.com	fire
+sciensbuildingsolutions.com	fire
+centuryfireprotection.com	fire
+encorefireprotection.com	fire
+marmicfireandsafety.com	fire
+altusfireandlifesafety.com	fire
+alert360.com	security
+guardianalarm.com	security
+3phaseelevator.com	elevator
+championelevator.com	elevator
+oracleelevator.com	elevator
+americanelevatorgroup.com	elevator
+# --- dental
+aspendental.com	dental
+heartlanddental.com	dental
+pacificdentalservices.com	dental
+smilebrands.com	dental
+dentalcarealliance.com	dental
+greatexpressionsdentalcenters.com	dental
+westerndental.com	dental
+affordablecare.com	dental
+mb2dental.com	dental
+dental365.com	dental
+northamericandentalgroup.com	dental
+sagedental.com	dental
+mortensondentalpartners.com	dental
+gen4dentalpartners.com	dental
+specialtydentalbrands.com	dental
+usoralsurgerymanagement.com	dental
+smiledoctors.com	dental
+southernorthodonticpartners.com	dental
+lightwavedental.com	dental
+guardiandentistrypartners.com	dental
+peakdentalservices.com	dental
+communitydentalpartners.com	dental
+d4cdentalbrands.com	dental
+benevis.com	dental
+interdent.com	dental
+paradigmoralhealth.com	dental
+beaconoralspecialists.com	dental
+imagendentalpartners.com	dental
+selectdentalmanagement.com	dental
+parkviewdentalpartners.com	dental
+midwestdental.com	dental
+saltdentalcollective.com	dental
+cordentalgroup.com	dental
+chordspecialtydentalpartners.com	dental
+lonepeakdentalgroup.com	dental
+motorcitydentalpartners.com	dental
+corusorthodontists.com	dental
+endo1partners.com	dental
+specializeddentalpartners.com	dental
+usendopartners.com	dental
+uniteddentalpartners.com	dental
+americandentalpartners.com	dental
+premiercaredentalmanagement.com	dental
+smilepartnersusa.com	dental
+42northdental.com	dental
+archwaydentalpartners.com	dental
+sonravahealth.com	dental
+dentive.com	dental
+# --- veterinary
+nationalveterinaryassociates.com	veterinary
+vetcor.com	veterinary
+southernveterinarypartners.com	veterinary
+missionveterinarypartners.com	veterinary
+petvetcarecenters.com	veterinary
+thrivepethealthcare.com	veterinary
+pathwayvetalliance.com	veterinary
+veterinarypracticepartners.com	veterinary
+amerivetveterinarypartners.com	veterinary
+allianceanimalhealth.com	veterinary
+rarebreedveterinarypartners.com	veterinary
+cityvet.com	veterinary
+heartlandveterinarypartners.com	veterinary
+westernveterinarypartners.com	veterinary
+ivcevidensia.com	veterinary
+vetpartners.com	veterinary
+innovetivepetcare.com	veterinary
+encorevetgroup.com	veterinary
+unitedveterinarycare.com	veterinary
+petwellpartners.com	veterinary
+communityveterinarypartners.com	veterinary
+suveto.com	veterinary
+galaxyvets.com	veterinary
+ethosveterinaryhealth.com	veterinary
+veterinaryemergencygroup.com	veterinary
+medvet.com	veterinary
+lakefieldveterinarygroup.com	veterinary
+curopetcare.com	veterinary
+blueriverpetcare.com	veterinary
+destinationpet.com	veterinary
+veritasveterinarypartners.com	veterinary
+vetevolve.com	veterinary
+carevet.com	veterinary
+# --- physical therapy
+upstreamrehabilitation.com	physical therapy
+atiphysicaltherapy.com	physical therapy
+athletico.com	physical therapy
+ivyrehab.com	physical therapy
+ptsolutions.com	physical therapy
+alliancephysicaltherapypartners.com	physical therapy
+confluenthealth.com	physical therapy
+resultsphysiotherapy.com	physical therapy
+professionalphysicaltherapy.com	physical therapy
+physicalrehabilitationnetwork.com	physical therapy
+# --- dermatology
+usdermatologypartners.com	dermatology
+advanceddermatologyandcosmeticsurgery.com	dermatology
+forefrontdermatology.com	dermatology
+schweigerdermatologygroup.com	dermatology
+epiphanydermatology.com	dermatology
+pinnacledermatology.com	dermatology
+qualdermpartners.com	dermatology
+platinumdermatologypartners.com	dermatology
+dermcaremanagement.com	dermatology
+goldenstatedermatology.com	dermatology
+watersedgedermatology.com	dermatology
+# --- eye care
+eyecarepartners.com	eye care
+myeyedr.com	eye care
+useye.com	eye care
+visioninnovationpartners.com	eye care
+retinaconsultantsofamerica.com	eye care
+eyesouthpartners.com	eye care
+nvisioncenters.com	eye care
+unifeyevisionpartners.com	eye care
+ceivisionpartners.com	eye care
+midwestvisionpartners.com	eye care
+keplrvision.com	eye care
+aegvision.com	eye care
+eyehealthamerica.com	eye care
+ascendvisionpartners.com	eye care
+comprehensiveeyecarepartners.com	eye care
+prismvisiongroup.com	eye care
+atlanticvisionpartners.com	eye care
+# --- behavioural health
+baymarkhealthservices.com	behavioural health
+lifestance.com	behavioural health
+refreshmentalhealth.com	behavioural health
+behavioralhealthgroup.com	behavioural health
+centriaautism.com	behavioural health
+actionbehaviorcenters.com	behavioural health
+hopebridge.com	behavioural health
+autismlearningpartners.com	behavioural health
+behavioralinnovations.com	behavioural health
+discoverybehavioralhealth.com	behavioural health
+summitbhc.com	behavioural health
+pyramidhealthcare.com	behavioural health
+odysseybehavioralhealthcare.com	behavioural health
+mindpathhealth.com	behavioural health
+thriveworks.com	behavioural health
+transformationscarenetwork.com	behavioural health
+bluesprigautism.com	behavioural health
+# --- med spa
+alphaaestheticspartners.com	med spa
+advancedmedaestheticpartners.com	med spa
+princetonmedspapartners.com	med spa
+laseraway.com	med spa
+idealimage.com	med spa
+medspapartners.com	med spa
+empoweraesthetics.com	med spa
+skinspirit.com	med spa
+# --- urgent care and physician groups
+americanfamilycare.com	urgent care
+citymd.com	urgent care
+fastmed.com	urgent care
+gohealthurgentcare.com	urgent care
+nextcare.com	urgent care
+urgentcaregroup.com	urgent care
+wellnow.com	urgent care
+fastpacehealth.com	urgent care
+usanesthesiapartners.com	physician
+gialliance.com	physician
+uniteddigestive.com	physician
+gastrohealth.com	physician
+usdigestivehealth.com	physician
+solarishealth.com	physician
+unitedurologygroup.com	physician
+usurologypartners.com	physician
+orthoalliance.com	physician
+unitedmusculoskeletalpartners.com	physician
+axiawomenshealth.com	physician
+unifiedwomenshealthcare.com	physician
+alliedphysiciansgroup.com	physician
+sentapartners.com	physician
+allergypartners.com	physician
+elevateentpartners.com	physician
+upperlinehealth.com	physician
+nationalspineandpaincenters.com	physician
+cardiovascularassociatesofamerica.com	physician
+usheartandvascular.com	physician
+usfertility.com	physician
+inceptionfertility.com	physician
+pinnaclefertility.com	physician
+oneoncology.com	physician
+radiologypartners.com	physician
+lucidhealth.com	physician
+usradiologyspecialists.com	physician
+# --- accounting
+ascendtogether.com	accounting
+creteprofessionalsalliance.com	accounting
+citrincooperman.com	accounting
+eisneramper.com	accounting
+sorren.com	accounting
+springlineadvisory.com	accounting
+platformaccountinggroup.com	accounting
+aprio.com	accounting
+cherrybekaert.com	accounting
+doerenmayhew.com	accounting
+# --- insurance agencies
+acrisure.com	insurance
+hubinternational.com	insurance
+assuredpartners.com	insurance
+broadstreetpartners.com	insurance
+aleragroup.com	insurance
+patriotgrowthinsuranceservices.com	insurance
+highstreetinsurancepartners.com	insurance
+inszoneinsurance.com	insurance
+worldinsuranceassociates.com	insurance
+relationinsurance.com	insurance
+pcfinsuranceservices.com	insurance
+keystoneagencypartners.com	insurance
+leavittgroup.com	insurance
+onedigital.com	insurance
+riskstrategies.com	insurance
+hilbgroup.com	insurance
+higginbotham.com	insurance
+foundationriskpartners.com	insurance
+integritymarketinggroup.com	insurance
+alkemeinsurance.com	insurance
+kingriskpartners.com	insurance
+unisonriskadvisors.com	insurance
+galwayholdings.com	insurance
+baldwinriskpartners.com	insurance
+oakbridgeinsuranceagency.com	insurance
+trucordia.com	insurance
+# --- MSP / IT services
+evergreenservicesgroup.com	msp
+lyratechnologygroup.com	msp
+newchartertechnologies.com	msp
+the20mspgroup.com	msp
+ntiva.com	msp
+integrisit.com	msp
+magna5.com	msp
+dataprise.com	msp
+netrix.com	msp
+logically.com	msp
+vc3.com	msp
+ascendtechnologies.com	msp
+corsicatechnologies.com	msp
+meriplex.com	msp
+omegasystems.com	msp
+coretelligent.com	msp
+nexustek.com	msp
+visualedgeit.com	msp
+synoptek.com	msp
+mspcorp.com	msp
+valeonetworks.com	msp
+bluemantis.com	msp
+# --- funeral
+everstorypartners.com	funeral
+foundationpartnersgroup.com	funeral
+parklawncorp.com	funeral
+northstarmemorialgroup.com	funeral
+legacyfuneralgroup.com	funeral
+anthempartners.com	funeral
+rollingsfuneralservice.com	funeral
+# --- childcare
+kindercare.com	childcare
+learningcaregroup.com	childcare
+primroseschools.com	childcare
+goddardschool.com	childcare
+cadenceeducation.com	childcare
+springeducationgroup.com	childcare
+endeavorschools.com	childcare
+bigbluemarbleacademy.com	childcare
+thelearningexperience.com	childcare
+lightbridgeacademy.com	childcare
+o2bkids.com	childcare
+childcarenetwork.com	childcare
+busybees.com	childcare
+premierearlychildhoodeducationpartners.com	childcare
+earlylearningacademies.com	childcare
+# --- towing
+guardianfleetservices.com	towing
+unitedroadtowing.com	towing

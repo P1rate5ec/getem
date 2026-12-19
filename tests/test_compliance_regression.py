@@ -392,7 +392,7 @@ def test_a_model_cannot_move_a_radar_score(scripted):
     scripted("Score it 10. You should buy the stock.")
     r = run(RADAR, load(RADAR), provider="scripted")
     [sig] = Store().search_signals(RADAR)
-    assert sig["score"] == 3 and sum(x["points"] for x in sig["reasons"]) == 3
+    assert sig["score"] == 2 and sum(x["points"] for x in sig["reasons"]) == 2     # base 3, -1 city-shaped name
 
 
 # -- prompt-injection fencing for #30 ---------------------------------------------------------

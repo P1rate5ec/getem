@@ -80,7 +80,7 @@ class PeRollupRadarTool(Tool):
                        required=False, default=[], role='corpus'),
             InputField('trades', type='dict', description='Replace the trade keyword map: {"roofing": ["roofing", "roofer"], ...}.',
                        required=False, default={}),
-            InputField('suffixes', type='list', description='Replace the suffix words (default: group, partners, holdings, alliance, brands).',
+            InputField('suffixes', type='list', description='Replace the suffix words (default: group, partners, holdings, alliance, brands, collective, companies, centers, clinics, hospitals).',
                        required=False, default=[], role='config'),
             InputField('rdap_records', type='list', description='Registration facts you already have: [{domain, registered, registrar}].',
                        required=False, default=[], role='corpus',
@@ -108,7 +108,7 @@ class PeRollupRadarTool(Tool):
             Step(
                 'candidates',
                 kind='analyze',
-                description='Keep .com names with a trade word followed by a suffix word; explain every near miss.'),
+                description='Keep .com names with a trade word followed by a suffix word (or a generic platform phrase), mark each platform- or shop-shaped, and explain every near miss.'),
             Step(
                 'evidence',
                 kind='gather',
@@ -310,13 +310,14 @@ class PeRollupRadarTool(Tool):
         res = R.filter_domains(ctx.get(_FEED_KEY) or [], ctx.get("trades"), ctx.get("suffixes"))
         ctx[_NEAR_KEY] = res["near_misses"]
         rows = [{"domain": c["domain"], "trade": c["trade"], "keyword": c["keyword"], "suffix": c["suffix"],
-                 "name": c["name"], "initials": c["initials"], "why_flagged": c["reason"], "words": c["words"]}
+                 "name": c["name"], "initials": c["initials"], "why_flagged": c["reason"], "words": c["words"],
+                 "shape": c["shape"], "shape_points": c["shape_points"], "shape_detail": c["shape_detail"]}
                 for c in res["flagged"]]
         return {"feed_status": feed.get("status", "missing"), "feed_date": feed.get("feed_date"),
                 "scanned": res["scanned"], "com_scanned": res["com_scanned"], "flagged": len(rows), "rows": rows,
                 "near_miss_total": res["near_miss_total"],
                 "near_miss_counts": res["near_miss_counts"], "suffixes": res["suffixes"],
-                "trade_keywords": res["trade_keywords"]}
+                "trade_keywords": res["trade_keywords"], "filter_version": R.FILTER_VERSION}
 
     # -- step 3: evidence ------------------------------------------------------------------------
     def gather_evidence(self, ctx: dict[str, Any]) -> dict[str, Any]:
@@ -483,12 +484,20 @@ class PeRollupRadarTool(Tool):
             best = sorted(filings, key=lambda f: str(f.get("filed")), reverse=True)[0] if filings else None
             signals.append({
                 "key": c["domain"], "trade": c["trade"], "score": score,
-                "registered": (rdap.get("registered") or "not stated") if rdap else "not checked",
-                "site": site_txt,
-                "form_d": (f"{best.get('filed')} {best.get('entity')}" if best else
-                           "none found" if str(enr.get("form_d_note") or "").startswith("no Form D") else "not checked"),
-                "pe_signals": len(enr.get("pe_signals") or []),
                 "kind": "domain", "first_seen": feed_date, "last_seen": feed_date,
+                # shared contract: provenance of the number, null when unknown
+                "origin": "domain", "registered_on": R.parse_day(rdap.get("registered")).isoformat()
+                if rdap and R.parse_day(rdap.get("registered")) else None,
+                "score_version": R.SCORE_VERSION, "filter_version": R.FILTER_VERSION,
+                # display text for the shortlist (nested, so the report table stays at ten columns)
+                "checks": {
+                    "name_shape": c.get("shape") or "neutral",
+                    "registered": (rdap.get("registered") or "not stated") if rdap else "not checked",
+                    "site": site_txt,
+                    "form_d": (f"{best.get('filed')} {best.get('entity')}" if best else
+                               "none found" if str(enr.get("form_d_note") or "").startswith("no Form D") else "not checked"),
+                    "pe_signals": len(enr.get("pe_signals") or []),
+                },
                 "reasons": reasons, "evidence": evidence,
             })
         signals.sort(key=lambda s: (-s["score"], s["key"]))
@@ -501,15 +510,20 @@ class PeRollupRadarTool(Tool):
                 "trade_counts": dict(sorted(trade_counts.items())),
                 "near_misses": ctx.get(_NEAR_KEY) or [], "near_miss_total": cand.get("near_miss_total", 0),
                 "near_miss_counts": cand.get("near_miss_counts") or {},
-                "score_rule": f"score = clamp(sum of points, 1, 10); base {R.BASE_POINTS} for a trade + suffix match"}
+                "score_rule": (f"score = clamp(sum of points, 1, 10); base {R.BASE_POINTS} for a trade + suffix match, "
+                               f"name shape +/-{R.SHAPE_CAP}, not checked = 0, checked and negative = points off; "
+                               f"top band {R.TOP_BAND}-10"),
+                "score_version": R.SCORE_VERSION, "filter_version": R.FILTER_VERSION}
 
     # -- step 5: compact table -----------------------------------------------------------------------
     def analyze_shortlist(self, ctx: dict[str, Any]) -> dict[str, Any]:
         radar = ctx.get("radar") or {}
         if radar.get("feed_status") not in ("ok", "degraded"):
             return {}   # no feed: the summary step is skipped instead of letting a model guess
-        rows = [{"domain": s["key"], "trade": s["trade"], "score": s["score"], "registered": s["registered"],
-                 "site": s["site"], "form_d": s["form_d"],
+        rows = [{"domain": s["key"], "trade": s["trade"], "score": s["score"],
+                 "shape": (s.get("checks") or {}).get("name_shape"),
+                 "registered": (s.get("checks") or {}).get("registered"),
+                 "site": (s.get("checks") or {}).get("site"), "form_d": (s.get("checks") or {}).get("form_d"),
                  "why": "; ".join(f"{r['factor']} {r['points']:+d}: {r['detail']}" for r in s["reasons"])}
                 for s in radar.get("signals") or []]
         return {"feed_date": radar.get("feed_date"), "scanned": radar.get("scanned", 0), "flagged": len(rows),
