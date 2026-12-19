@@ -721,7 +721,7 @@ def test_full_run_against_local_ollama_needs_no_key_and_sends_no_authorization(o
     assert user["role"] == "user" and "fremontelectriciangroup.com" in user["content"]
     # the score came from code, not from the model
     [s] = service.search_signals(RADAR)["data"]
-    assert s["score"] == 3
+    assert s["score"] == 2                                             # base 3, -1 city-shaped name
     usage = rec["result"]["run"]["usage"]
     assert usage["llm_calls"] == 1 and usage["input_tokens"] == 11 and usage["output_tokens"] == 7
     assert usage["cost_usd_estimate"] is None                       # local: no price
@@ -754,8 +754,16 @@ def test_every_public_service_function_returns_the_envelope():
         "search_signals": service.search_signals(q="fremont", min_score=1, limit=5),
         "signals_csv": service.signals_csv(RADAR),
         "record_outcome": service.record_outcome(sid, "confirmed", "note"),
+        "signals_export": service.signals_export(RADAR),
+        "signal_history": service.signal_history(sid),
+        "scoreboard": service.scoreboard(RADAR),
+        "weekly_brief": service.weekly_brief(RADAR),
         "set_watch_input": service.set_watch_input(RADAR, load(RADAR)),
         "watch": service.watch(RADAR, offline=True, provider="mock"),
+        "feed_ledger": service.feed_ledger(RADAR),
+        "replay": service.replay(RADAR, str(Path(service.__file__).parent / "data" / "nrd-2026-12-17-sample.txt"),
+                                 provider="mock"),
+        "recheck_form_d": service.recheck_form_d(RADAR, offline=True),
         "list_approvals": service.list_approvals(),
         "decide_approval": service.decide_approval(out["data"]["approvals_created"][0], "approve"),
         "doctor": service.doctor(),
@@ -773,7 +781,7 @@ def test_every_public_service_function_returns_the_envelope():
     assert calls["example_input"]["data"] == load(RADAR)
     assert set(calls["example_input(skeleton)"]["data"]) >= {"acknowledge_not_advice"}
     assert calls["get_playbook"]["data"]["slug"] == RADAR and calls["get_playbook"]["data"]["skill_md"].startswith("---\nname: pe-rollup-radar")
-    assert set(calls["history"]["data"]) == {"method", "runs", "top_signals", "trade_trend"}
+    assert set(calls["history"]["data"]) == {"method", "runs", "top_signals", "trade_trend", "trade_change"}
     assert calls["signals_csv"]["data"]["csv"].startswith("signal_id,method,kind,key,")
     assert {"version", "providers", "store", "connectors", "extras", "lint"} <= set(calls["doctor"]["data"])
     rec = run["data"]
@@ -972,9 +980,11 @@ def test_cli_history(capsys):
     header = next(line for line in out.splitlines() if line.startswith("TRADE"))
     assert header.split() == ["TRADE", "2026-W50", "2026-W51", "2026-W53", "CHANGE"]
     roofing = next(line for line in out.splitlines() if line.startswith("roofing")).split()
-    assert roofing == ["roofing", "1", "1", "0", "-1"]          # CHANGE = last week minus the week before
+    # CHANGE compares only with the ISO week right before. 2026-W52 has no data, so W53 against
+    # W51 is not a week-over-week change: the cell is "—" (review finding 17).
+    assert roofing == ["roofing", "1", "1", "0", "—"]
     hvac = next(line for line in out.splitlines() if line.startswith("hvac")).split()
-    assert hvac == ["hvac", "0", "0", "1", "+1"]
+    assert hvac == ["hvac", "0", "0", "1", "—"]
     assert main(["history", RADAR, "--json", "--limit", "1", "--weeks", "1"]) == 0
     d = json.loads(capsys.readouterr().out)
     assert len(d["runs"]) == 1 and {t["iso_week"] for t in d["trade_trend"]} == {"2026-W53"}
@@ -990,12 +1000,14 @@ def test_signals_csv_columns_and_content():
          "source_url": "https://rdap.example/domain/texasroofinggroup.com"}]), provider="mock", offline=True)
     text = service.signals_csv(RADAR)["data"]["csv"]
     rows = list(csv.DictReader(io.StringIO(text)))
-    assert list(rows[0]) == list(service.SIGNAL_CSV_COLUMNS) == ["signal_id", "method", "kind", "key", "trade", "score",
-                                                                 "first_seen", "last_seen", "outcome", "reasons", "sources"]
+    # export layout v2: the v1 columns are unchanged and still first; new columns are only appended
+    assert list(rows[0]) == list(service.SIGNAL_CSV_COLUMNS)
+    assert list(rows[0])[:11] == ["signal_id", "method", "kind", "key", "trade", "score",
+                                  "first_seen", "last_seen", "outcome", "reasons", "sources"]
     [row] = rows
     assert (row["key"], row["trade"], row["score"], row["outcome"], row["method"], row["kind"]) == (
-        "texasroofinggroup.com", "roofing", "4", "pending", RADAR, "domain")
-    assert "trade_suffix_match (+3)" in row["reasons"] and "registration (+1)" in row["reasons"]
+        "texasroofinggroup.com", "roofing", "3", "pending", RADAR, "domain")   # a fresh registration is expected: 0
+    assert "trade_suffix_match (+3)" in row["reasons"] and "registration (+0)" in row["reasons"]
     assert row["sources"] == "https://rdap.example/domain/texasroofinggroup.com"
     assert service.signals_to_csv([]) == ",".join(service.SIGNAL_CSV_COLUMNS) + "\n"
 
@@ -1005,11 +1017,18 @@ def test_signals_csv_columns_and_content():
 def test_csv_cells_that_look_like_formulas_are_neutralised(cell):
     signals = [{"signal_id": cell, "method": cell, "kind": cell, "key": cell, "trade": cell, "score": 5,
                 "first_seen": cell, "last_seen": cell, "outcome": cell,
-                "reasons": [{"factor": cell, "points": 1}], "evidence": [{"source_url": cell}]}]
+                "reasons": [{"factor": cell, "points": 1}], "evidence": [{"source_url": cell}],
+                # the columns appended in export layout v2 get the same treatment
+                "score_version": cell, "filter_version": cell, "registered_on": cell, "form_d_filed_on": cell,
+                "origin": cell, "confirmed_on": cell, "proof_url": cell, "lead_days": cell, "unproven": cell}]
     [row] = list(csv.DictReader(io.StringIO(service.signals_to_csv(signals))))
+    assert set(row) == set(service.SIGNAL_CSV_COLUMNS)
     for col, value in row.items():
         if col == "score":
             assert value == "5"
+            continue
+        if col == "unproven":
+            assert value == "yes"                                   # a fixed word, never the outside text
             continue
         assert value.startswith("'" + cell[0]), (col, value)        # a leading quote makes a spreadsheet read it as text
         assert not value.startswith(("=", "+", "-", "@"))
@@ -1065,7 +1084,9 @@ def test_cli_signals_formats(capsys):
     assert main(["signals", RADAR, "--format", "csv"]) == 0
     rows = list(csv.DictReader(io.StringIO(capsys.readouterr().out)))
     assert len(rows) == 4 and {r["key"] for r in rows} >= {"texasroofinggroup.com", "ohiohvacholdings.com"}
-    assert all(r["signal_id"].startswith("sig_") and r["score"] == "3" for r in rows)
+    assert all(r["signal_id"].startswith("sig_") for r in rows)
+    assert {r["key"]: r["score"] for r in rows} == {"texasroofinggroup.com": "3", "ohioroofingpartners.com": "4",
+                                                    "sunsetpoolpartners.com": "4", "ohiohvacholdings.com": "4"}
     assert main(["signals", RADAR, "--format", "csv", "--trade", "roofing", "--limit", "1"]) == 0
     assert len(capsys.readouterr().out.splitlines()) == 2             # header + one row
     assert main(["signals", "--format", "json", "--query", "pool"]) == 0

@@ -25,7 +25,7 @@ export async function render(ctx) {
 
   const section = (title, node) => ctx.root.append(h("section", null, h("h2", { text: title }), node));
   section("Install", kv({ version: d.version, python: d.python, data_folder: d.home, methods: d.methods,
-    api_token_file: d.home ? `${d.home}/api_token (mode 600; needed for POST calls)` : null }));
+    api_token_file: d.home ? `${d.home}/api_token (mode 600; needed for API calls and webhooks)` : null }));
   const p = d.providers || {};
   section("Model providers", table(["Provider", "State", "Detail"], [
     ["auto", `uses ${show(p.auto_resolves_to)}`, "Local Ollama if it answers, else the mock dry run."],
@@ -38,6 +38,11 @@ export async function render(ctx) {
   section("Store", h("div", null, kv({ path: st.path, ok: st.ok, schema_version: st.schema_version, error: st.error || null }),
     st.counts ? table(["Table", "Rows"], Object.entries(st.counts), (r) => r) : null));
   section("Cache", kv(d.cache));
+  const perm = d.permissions || {};
+  section("File permissions", kv({
+    owner_only: perm.loose ? (perm.loose.length ? "no" : "yes") : null,
+    loose: (perm.loose || []).map((x) => `${x.path} is ${x.mode} (want ${x.want})`).join("; ") || null,
+    fixed_on_start: (perm.fixed || []).join("; ") || null }));
   section("Connectors", (d.connectors || []).length
     ? h("ul", { class: "pills" }, d.connectors.map((c) => h("li", null, h("code", { text: c })))) : h("p", { class: "muted", text: "none" }));
   section("Optional extras", table(["Module", "Installed", "Install with"], Object.entries(d.extras || {}),

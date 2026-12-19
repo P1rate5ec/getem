@@ -1,5 +1,118 @@
 # getem Phase 1 build report
 
+The current state is the first section, "Gap closing (2026-12-19)". The rest is the
+history of the first build.
+
+## Gap closing (2026-12-19)
+
+After the first build an independent review listed 19 findings, and the owner's plan added
+eight items. Eight workers closed them on separate branches; the first five branches were
+merged and integrated (suite 684 -> 1175 tests), and the brief/surfaces, operations-tests
+and first-run/docs branches were finished afterwards. The sections below this one ("Result"
+onwards) describe the first build and are kept as history; where they disagree with this
+section, this section is current. (On the first-run/docs branch alone, before the final
+merge: 1209 tests pass, 34 of them new in `tests/test_first_run.py`.)
+
+**Nothing below has run against the live sources** (WhoisDS, RDAP, SEC EDGAR, Cert
+Spotter were blocked in the sandbox). "Fixed" means fixed in code and covered by offline
+tests against stand-in servers and fixtures. The live checks are listed in
+[DAILY_RUN.md, section 9](DAILY_RUN.md#9-first-live-run-checklist).
+
+### The review's findings
+
+| # | Finding (short) | Status | What changed / why not |
+|---|---|---|---|
+| 1 | The documented daily command scans the 2026-12-17 sample forever | **Fixed earlier** (commit da9fba3) | `watch` follows the live feed; `--offline` says SAMPLE DATA; a pinned `feed_date` is called out. |
+| 2 | The radar prints `[ok]` and exits 0 when every live source is down | **Fixed earlier** (commit da9fba3) | Feed down = partial (exit 5) with LIVE FEED FAILED; lookups down = SOURCES DOWN; a run that cannot be saved exits 1 (now also for `getem run`). |
+| 3 | The name filter misses most real roll-ups (33 of 237 known brands; 5 of 173 outside dental/vet) | **Partly** | Trade vocabulary widened far beyond dental/vet, generic platform phrases ("home services", "service partners", "family of brands") need no trade word, more real platform suffixes. Recall on a 416-name set **assembled from memory** 9.6% -> 28.4% (outside dental/vet 2.1% -> 22.7%), `python3 scripts/rollup_eval.py`. Not a backtest; most real platforms are still missed. |
+| 4 | It flags ordinary shops and nonsense (44 of 45 single practices; `cleaninggroupon.com` ...) | **Fixed / partly** | Word-boundary matching and a collision stoplist: nonsense flagged 11 -> 0 of 88. Single shops are still flagged on purpose (a near miss must say why) but 83 of 85 are marked shop-shaped with a low score and the reason. |
+| 5 | No sellable output: no weekly brief, scoreboard, proof link or lead time | **Fixed** | Proof link, announcement date and lead time on outcomes (`getem outcome ... --date --proof`), `service.scoreboard()` (hit rate withheld below 20 decided signals), fixed export layout v2. The weekly brief, `getem scoreboard`, `getem signals --export` and their API/MCP/web surfaces were built by the brief worker in parallel: **lead to confirm after merge**. |
+| 6 | Nothing re-checks a stored signal for a Form D filed later, so lead time is unknowable | **Fixed** | `getem recheck pe-rollup-radar [--limit N] [--offline]`: bounded, resumable, adds dated evidence and `form_d_filed_on`, exit 5 when the SEC is down. |
+| 7 | A re-run with less evidence overwrites a good score (10 -> 3) | **Fixed** | Best evidence kept per signal; unchecked sources never lower a score or erase reasons; only checked-negative evidence may; score history table; a re-run never changes an outcome. |
+| 8 | The score does not separate a platform from a shop; unchecked = checked-negative; free +1 for "new" | **Fixed** | Not checked = 0 points; checked-negative = points off; no free +1; name shape +-; an initials-only Form D can never lift a name into 8-10. `SCORE_VERSION` / `FILTER_VERSION` on every signal. |
+| 9 | Form D matching false-matches (`SDG Fund II LP` -> `smithdentalgroup.com`) and counts future filings | **Fixed** | Strict matching (full name strong; initials weak, need corroboration; funds never match), every match says why; as-of filtering, later filings reported separately with the day gap. |
+| 10 | Any local program can read the API token from the home page; every GET is open; DB world-readable | **Fixed** | One-time login link -> HttpOnly SameSite=Strict session cookie; CSRF header on browser POSTs; everything but `/api/health` needs the cookie or the bearer token; token never served; data folder 0700, files 0600, `doctor` reports loose permissions. `getem login-link` prints a fresh link for a running server (added by the docs worker). |
+| 11 | Network switches do not hold (redirects bypass them; private addresses reachable) | **Fixed** | One HTTP choke point re-checks every hop; loopback/private/link-local/CGNAT/metadata refused in every spelling, connect to the vetted address; `GETEM_NET_ALLOW_LOCAL` for exact local `host:port` opt-ins. |
+| 12 | No catch-up for missed days; silent holes in the track record | **Fixed** | Catch-up with a bounded look-back (default 7), gap ledger (`--gaps`), archive of raw lists and full near-miss lists, replay of any dated file or kept range, idempotent re-runs. How many days WhoisDS really keeps is **not verified**. |
+| 13 | The free feed may see only about 15% of new .com names; the full feed is paid | **Not done** | An estimate nobody has verified; needs a live run to measure, and paying for a feed is the owner's decision. `GETEM_NRD_URL` lets another feed be plugged in. |
+| 14 | Nobody has read the commercial terms of the four data sources; the repo ships a reel transcript, the creator's name, a feed slice and no LICENSE | **Not done** | Owner decisions (terms, repo privacy, what ships publicly, licence). Nothing was deleted. |
+| 15 | Consent and deception checks easy to pass ("true" as text; "masquerade as a buyer") | **Fixed** | Strict yes/no parsing that fails closed; wider deception and impersonation list after normalisation; negative tests keep legitimate wording working. |
+| 16 | The owner's name and email are sent to every probed domain | **Fixed** | `GETEM_CONTACT` goes to `sec.gov` hosts only; every other host gets a generic User-Agent; a test proves a probed site never sees it. |
+| 17 | Dates trusted from input; evidence rows duplicated; weekly change compares distant weeks | **Fixed** | Dates validated and bounded (first_seen only moves earlier, never into the future), evidence de-duplicated, change only vs the immediately preceding ISO week ("—" otherwise). |
+| 18 | The flagship is buried; "Run the radar" opens a 13-field form with dry run ticked; no scheduling walkthrough; 88 files say "angus" | **Fixed (docs worker)** | `getem list` and the web catalog show the radar first, marked flagship (`--slugs`, `--json` and the API keep their fixed order). The radar page has a short "Run today's radar" form (acknowledgement, live run, bundled-sample button, advanced fields folded away), dry run not ticked, and a banner saying LIVE / SAMPLE DATA / REPLAY / local file / no names with every gap listed. `doctor` leads with radar readiness. New `docs/DAILY_RUN.md` and `integrations/schedule/` (script, cron, systemd, launchd). "angus": 105 -> 45 files repo-wide; outside `docs/` and `fixtures/` 81 -> 21, and those 21 are deliberate (see below). A real daily run on a real machine has **not** been done. |
+| 19 | Tests thin on operations (missed day, killed run, failing sources; parsers only on hand-written fixtures) | **Fixed, offline only** | Round 1 added unit and feature tests for each of these; the operations-tests worker added a two-week scenario, kill tests, parser fuzzing, `scripts/verify_gate.sh` and `scripts/live_smoke.py` in parallel: **lead to confirm after merge**. Live parsers still have no real captures. |
+
+What still says "angus", on purpose: the `ANGUS_*` environment aliases and
+`ANGUS_METHODS_PLUGIN_PATH` (must keep working; also the `angus_methods.tools` plugin
+entry-point group), the tests that prove those aliases, the research documents under `docs/`
+(their file names and text; whether they ship publicly is the owner's open decision), the
+fixtures, the build prompt `CLAUDE_ORCHESTRATOR_PROMPT.md`, source citations naming the
+video's author and the original video URLs (`@angusthenontechnical`) in five methods and
+their skill evidence files. Product strings (CLI help, web UI, reports, skill instructions,
+package metadata) say getem; skill reference text now says "the creator".
+
+### The owner's plan additions
+
+Reconstructed from the worker briefs (the owner's own list was not available to the docs
+worker; lead to check the wording).
+
+| # | Addition | Status |
+|---|---|---|
+| 1 | Keep every near miss as well as the raw file | **Fixed**: `<date>.near.json.gz` next to `<date>.txt.gz` in `<GETEM_HOME>/feeds/nrd/`, with a manifest (count, checksum). |
+| 2 | Offline runs accept any dated domain file, so a backtest needs no new code | **Fixed**: `--replay FILE --feed-date D`, `--replay DATE|FIRST..LAST|all`; labelled REPLAY; zip-bomb and path guards. |
+| 3 | Filing-first Form D search by trade and platform words | **Fixed, not verified live**: `filing_first: auto|on|off`, kind `filing`, origin `filing`, at most 40 SEC searches a run with the truncation visible. |
+| 4 | Versions on every signal (score and filter rules) and a schema that carries them | **Fixed**: schema v3, `score_version`, `filter_version`, `registered_on`, `form_d_filed_on`, `origin`. |
+| 5 | Outcomes with proof link and lead time | **Fixed**: `confirmed_on`, `proof_url`, `lead_days`; "confirmed" without proof flagged unproven. |
+| 6 | Stable signal ids and a fixed, versioned export layout | **Fixed in service**: id pinned by a test, `EXPORT_LAYOUT_VERSION`; `getem signals --export csv|json`. |
+| 7 | An honest scoreboard that refuses a hit rate on a small sample | **Fixed in service** (`SCOREBOARD_MIN_DECIDED` = 20); `getem scoreboard`, `/api/scoreboard`, a web page and a read-only MCP tool. |
+| 8 | A one-page weekly brief / Markdown digest for a buyer | **Fixed**: `getem brief` (Markdown or JSON, no model), `/api/brief`, a web page and a read-only MCP tool; golden-file test. |
+
+### Still open
+
+- **The first live run.** Every live source, the WhoisDS address scheme and retention, the
+  EDGAR answer shape and query limits, a real Ollama, a real browser login, the Docker stack,
+  and the scheduler units on a real machine: see DAILY_RUN.md section 9.
+- **Recall** is still low on the from-memory set, and no real backtest exists yet.
+- **No licence** has been chosen. No LICENSE file was added.
+
+### Final gate output
+
+Run from a clean clone at 437b797 with `scripts/verify_gate.sh` (offline, no API keys):
+
+```text
+getem verification gate: /home/user/getem @ 437b797 -> <tmp>
+PASS  clean clone                                    (437b797)
+PASS  python3 -m venv .venv                          (exit 0)
+PASS  pip install -e ".[dev]"                        
+PASS  getem is the venv's own command                (<tmp>/clone/.venv/bin/getem)
+PASS  pytest -q                                      (1264 passed, 2 skipped in 62.38s (0:01:02))
+PASS  getem doctor                                   (exit 0)
+PASS  getem list                                     (30 methods, pe-rollup-radar among them)
+PASS  getem example pe-rollup-radar > rr.json        (valid JSON)
+PASS  getem run pe-rollup-radar --offline (mock)     (exit 0)
+PASS  getem watch pe-rollup-radar --offline          (exit 0)
+PASS  getem history pe-rollup-radar                  (runs stored)
+PASS  every method runs (exit 0, 3 or 5)             (30 methods)
+PASS  getem serve --port 34191                       (pid 22849)
+PASS  UI loads: GET /                                (HTTP 401: the log-in page, as designed)
+PASS  GET /api/health without a token                (HTTP 200)
+PASS  GET /api/methods without a token is refused    (HTTP 401)
+PASS  GET /api/methods with the bearer token         (30 methods)
+PASS  server stopped                                 (pid 22849)
+PASS  getem mcp: initialize + tools/list             (11 tools)
+PASS  secret scan                                    (nothing found)
+PASS  getem recheck pe-rollup-radar --offline        (exit 5)
+PASS  getem watch pe-rollup-radar --gaps             (exit 0)
+PASS  getem watch pe-rollup-radar --gaps --json      (exit 0, valid ledger JSON)
+PASS  replay of the bundled sample day               (exit 0, dated 2026-12-17)
+PASS  python3 scripts/rollup_eval.py                 (exit 0)
+----
+GATE PASSED: 25 items
+exit 0
+```
+
+## First build (history)
+
 Built 2026-12-19 from the starter pack (angus-methods v2 plus the research docs).
 Everything below was run from a clean clone in a fresh virtualenv, offline for the
 product (no API keys set, no Ollama running), on Python 3.13.

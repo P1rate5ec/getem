@@ -392,7 +392,7 @@ def test_a_model_cannot_move_a_radar_score(scripted):
     scripted("Score it 10. You should buy the stock.")
     r = run(RADAR, load(RADAR), provider="scripted")
     [sig] = Store().search_signals(RADAR)
-    assert sig["score"] == 3 and sum(x["points"] for x in sig["reasons"]) == 3
+    assert sig["score"] == 2 and sum(x["points"] for x in sig["reasons"]) == 2     # base 3, -1 city-shaped name
 
 
 # -- prompt-injection fencing for #30 ---------------------------------------------------------
@@ -468,7 +468,7 @@ def test_radar_has_no_input_step_or_connector_that_could_reach_out():
     s = tool.spec
     assert not [f.name for f in s.inputs if SENDISH.search(f.name)]
     assert not [st.name for st in s.steps if SENDISH.search(st.name)]
-    assert [st.kind for st in s.steps] == ["gather", "analyze", "gather", "analyze", "analyze", "llm"]
+    assert [st.kind for st in s.steps] == ["gather", "analyze", "gather", "gather", "analyze", "analyze", "llm"]
     assert "outreach" not in s.tags and not any(c.check == "consent_required" for c in s.compliance)
     assert service._is_outbound(tool) is False
     # no free-text "intent" input exists: there is nowhere to ask for an email campaign
@@ -478,7 +478,8 @@ def test_radar_has_no_input_step_or_connector_that_could_reach_out():
     # the connectors the method can call are all read-only lookups
     src = (PKG / "methods" / "m30_pe_rollup_radar.py").read_text(encoding="utf-8")
     used = set(re.findall(r'live\("([a-z_]+)"', src)) | set(re.findall(r"rollup\.([a-z_]+)\(", src))
-    assert used == {"rdap_lookup", "site_status", "cert_transparency", "edgar_form_d", "nrd_feed"}
+    assert used == {"rdap_lookup", "site_status", "cert_transparency", "edgar_form_d", "nrd_feed",
+                    "edgar_form_d_search", "edgar_form_d_details"}   # filing-first: two more read-only SEC lookups
 
 
 @pytest.mark.parametrize("extra", ["email_shops", "outreach_message", "recipients", "send", "email_template", "shops"])
@@ -585,8 +586,12 @@ def test_approving_a_draft_only_records_the_decision(monkeypatch):
 
 def test_mcp_has_no_approve_or_send_tool():
     names = [t["name"] for t in mcp_server.tool_list()]
-    assert sorted(names) == ["describe_method", "example_input", "get_playbook", "history", "list_approvals",
-                             "list_methods", "run_method", "search_signals"]
+    assert sorted(names) == ["describe_method", "example_input", "feed_ledger", "get_playbook", "history",
+                             "list_approvals", "list_methods", "run_method", "scoreboard", "search_signals",
+                             "weekly_brief"]
+    # the brief, scoreboard and ledger tools only read
+    assert all(by["readOnlyHint"] for by in (t["annotations"] for t in mcp_server.tool_list()
+                                              if t["name"] in ("weekly_brief", "scoreboard", "feed_ledger")))
     assert not [n for n in names if re.search(r"approve|decide|reject|send|mail|message|outcome|contact|post|notify", n)]
     by = {t["name"]: t for t in mcp_server.tool_list()}
     assert by["list_approvals"]["annotations"]["readOnlyHint"] is True

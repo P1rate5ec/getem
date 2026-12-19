@@ -1,7 +1,9 @@
 // Shared helpers for every view. All page content is built with DOM calls and
 // textContent: data from connectors and models is untrusted and is never parsed as HTML.
 
-const TOKEN = document.querySelector('meta[name="getem-token"]')?.content || "";
+// The page never sees the API token: the browser is logged in with an HttpOnly session
+// cookie, and POST calls carry this session's CSRF token (see getem/api.py).
+const CSRF = document.querySelector('meta[name="getem-csrf"]')?.content || "";
 export const VERSION = document.querySelector('meta[name="getem-version"]')?.content || "";
 export const DASH = "—";
 
@@ -79,9 +81,10 @@ export function navigate(path) {
  * envelope. A network failure becomes an error-shaped envelope.
  */
 export async function api(path, opts = {}) {
-  const init = { method: opts.method || "GET", headers: { Accept: "application/json" }, cache: "no-store" };
+  const init = { method: opts.method || "GET", headers: { Accept: "application/json" }, cache: "no-store",
+    credentials: "same-origin" };
   if (init.method !== "GET") {
-    init.headers.Authorization = "Bearer " + TOKEN;
+    init.headers["X-Getem-CSRF"] = CSRF;
     init.headers["Content-Type"] = "application/json";
     init.headers["X-Getem-Surface"] = "web";
     init.body = JSON.stringify(opts.body ?? {});

@@ -113,6 +113,19 @@ def _t_list_approvals(a: dict[str, Any]) -> dict[str, Any]:
     return service.list_approvals(a.get("status") or None)
 
 
+def _t_weekly_brief(a: dict[str, Any]) -> dict[str, Any]:
+    # related-person names from Form Ds are never handed to an agent (no include_people here)
+    return service.weekly_brief(a.get("method") or "pe-rollup-radar", week=a.get("week") or None, top=a.get("top", 10))
+
+
+def _t_scoreboard(a: dict[str, Any]) -> dict[str, Any]:
+    return service.scoreboard(a.get("method") or "pe-rollup-radar")
+
+
+def _t_feed_ledger(a: dict[str, Any]) -> dict[str, Any]:
+    return service.feed_ledger(a.get("method") or "pe-rollup-radar", lookback=a.get("lookback"))
+
+
 def _tool(name: str, title: str, description: str, schema: dict[str, Any], fn: Callable[[dict[str, Any]], dict[str, Any]],
           read_only: bool = True) -> dict[str, Any]:
     return {"name": name, "title": title, "description": description, "inputSchema": schema, "fn": fn,
@@ -162,6 +175,25 @@ TOOLS: list[dict[str, Any]] = [
                    "min_score": {"type": "integer", "minimum": 1, "maximum": 10},
                    "outcome": {"type": "string", "enum": _OUTCOMES},
                    "limit": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 50}}), _t_search_signals),
+    _tool("weekly_brief", "Weekly brief",
+          "Read-only. The one-page weekly brief for the Roll-Up Radar, built in code from the store (no model): "
+          "feed coverage with gaps, new names ranked by score with reasons and evidence links, what changed on older "
+          "names, filing-first finds, trades heating up against the previous ISO week, the scoreboard, and methods "
+          "and limits. data.markdown is the page; quote its facts and numbers as they are. Related-person names from "
+          "Form D filings are never included here. Not financial advice.",
+          _schema({"method": {"type": "string", "description": "Method slug (default pe-rollup-radar)."},
+                   "week": {"type": "string", "description": "ISO week like 2026-W51 (default: the week of yesterday, UTC)."},
+                   "top": {"type": "integer", "minimum": 1, "maximum": 100, "default": 10}}), _t_weekly_brief),
+    _tool("scoreboard", "Scoreboard",
+          "Read-only. How the radar's calls turned out: pending, confirmed (with or without a proof link), false, "
+          "lead times, and a hit rate only once 20 signals are decided (hit_rate is null before that: do not "
+          "compute one yourself). Grouped by score version, filter version and origin.",
+          _schema({"method": {"type": "string", "description": "Method slug (default pe-rollup-radar)."}}), _t_scoreboard),
+    _tool("feed_ledger", "Feed ledger",
+          "Read-only. The Roll-Up Radar's feed days: captured, gap (with reason and tries), recovered or pending. "
+          "Status 'partial' when a recent day is an unrecovered gap.",
+          _schema({"method": {"type": "string", "description": "Method slug (default pe-rollup-radar)."},
+                   "lookback": {"type": "integer", "minimum": 1, "maximum": 30}}), _t_feed_ledger),
     _tool("list_approvals", "List approvals",
           "Read-only list of outbound drafts waiting for the person's review. Approvals cannot be decided "
           "through MCP, and getem never sends anything.",

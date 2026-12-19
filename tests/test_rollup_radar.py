@@ -169,7 +169,9 @@ def test_score_with_nothing_checked_is_the_base_and_says_not_checked():
     for name in ("registration", "site", "certificate", "form_d"):
         assert f[name]["points"] == 0 and "not checked" in f[name]["detail"]
     assert f["pe_ib_signals"]["points"] == 0
-    assert all(set(r) == {"factor", "points", "detail"} and isinstance(r["points"], int) for r in reasons)
+    assert all(set(r) == {"factor", "points", "detail", "checked"} and isinstance(r["points"], int) for r in reasons)
+    # every reason says outright whether its source was looked at (the store relies on it)
+    assert [r["factor"] for r in reasons if not r["checked"]] == ["registration", "site", "certificate", "form_d", "pe_ib_signals"]
 
 
 def test_score_arithmetic_adds_up_and_clamps():
@@ -183,12 +185,19 @@ def test_score_arithmetic_adds_up_and_clamps():
     }
     score, reasons = R.score_candidate(CAND, enr, "2026-12-17")
     f = by_factor(reasons)
-    assert f["registration"]["points"] == 1 and f["registrar"]["points"] == 1 and f["site"]["points"] == 1
+    # score table 2026.12.19-2: a fresh registration is expected (0), an initials-only Form D is
+    # worth 1, its amount does not count, and it can never be what lifts a name into the top band
+    assert f["registration"]["points"] == 0 and f["registrar"]["points"] == 1 and f["site"]["points"] == 1
     assert f["certificate"]["points"] == 0 and "already counted" in f["certificate"]["detail"]
-    assert f["form_d"]["points"] == R.POINTS["form_d_initials"] == 2 and "GGG I LLC" in f["form_d"]["detail"]
-    assert f["form_d_amount"]["points"] == 1 and f["pe_ib_signals"]["points"] == 2
-    total = sum(r["points"] for r in reasons)
-    assert total == 3 + 1 + 1 + 1 + 0 + 2 + 1 + 2 == 11 and score == 10       # clamped at 10
+    assert f["form_d"]["points"] == R.POINTS["form_d_initials"] == 1 and "GGG I LLC" in f["form_d"]["detail"]
+    assert f["form_d_amount"]["points"] == 0 and f["pe_ib_signals"]["points"] == 2
+    assert f["initials_cap"]["points"] == -1 and score == R.TOP_BAND - 1 == sum(r["points"] for r in reasons)
+    # the same evidence with a full-name filing: 3 + 0 + 0 + 1 + 1 + 0 + 3 + 1 + 2 = 11, clamped at 10
+    full = {**enr, "form_d": [{**enr["form_d"][0], "entity": "Guild Garage Group LLC", "matched_on": "name"}]}
+    score, reasons = R.score_candidate(CAND, full, "2026-12-17")
+    f = by_factor(reasons)
+    assert f["form_d"]["points"] == 3 and f["form_d_amount"]["points"] == 1 and "initials_cap" not in f
+    assert sum(r["points"] for r in reasons) == 11 and score == 10       # clamped at 10
     # negative evidence pulls it down, never below 1
     low = {"rdap": {"found": True, "registered": "2019-01-01", "registrar": "Cheap Names LLC"},
            "site": {"status": 200, "parked": True}}
@@ -399,7 +408,7 @@ def test_example_runs_offline_and_publishes_contract_signals():
     res = run_offline(example(), llm)
     assert res.status == "ok", [(s.name, s.status, s.note) for s in res.steps]
     st = steps(res)
-    assert [s.name for s in res.steps] == ["feed", "candidates", "evidence", "radar", "shortlist", "summary"]
+    assert [s.name for s in res.steps] == ["feed", "candidates", "evidence", "filings", "radar", "shortlist", "summary"]
     assert st["feed"].output["source"] == "fixture" and st["feed"].output["total"] == 198
     radar = st["radar"].output
     assert radar["feed_date"] == "2026-12-17" and radar["flagged"] == 1 and radar["scanned"] > 190
@@ -408,15 +417,19 @@ def test_example_runs_offline_and_publishes_contract_signals():
     sig, = radar["signals"]
     assert sig["kind"] == "domain" and sig["key"] == "fremontelectriciangroup.com" and sig["trade"] == "electrical"
     assert sig["first_seen"] == sig["last_seen"] == "2026-12-17"
-    assert sig["score"] == 3 == sum(r["points"] for r in sig["reasons"])
+    # 3 base - 1 for the shop-shaped name ('fremont' is a city in front of the trade); nothing else was checked
+    assert sig["score"] == 2 == sum(r["points"] for r in sig["reasons"])
+    assert by_factor(sig["reasons"])["name_shape"]["points"] == -1 and "fremont" in by_factor(sig["reasons"])["name_shape"]["detail"]
     assert any(r["factor"] == "registration" and r["points"] == 0 and "not checked (offline)" in r["detail"] for r in sig["reasons"])
+    assert sig["origin"] == "domain" and sig["registered_on"] is None
+    assert sig["score_version"] == R.SCORE_VERSION and sig["filter_version"] == R.FILTER_VERSION
     ev, = sig["evidence"]                                         # nothing was looked up, so only the feed sighting
     assert set(ev) == {"source", "source_url", "retrieved_at", "fact", "data"}
     assert ev["source"] == "fixture" and ev["source_url"] == SAMPLE and ev["fact"] == "newly_registered"
     # the report shows the signals as a table (10 scalar columns at most)
     assert sum(not isinstance(v, (dict, list)) for v in sig.values()) <= 10
     md = to_markdown(registry.get(SLUG), res)
-    assert "| key | trade | score |" in md and "| fremontelectriciangroup.com | electrical | 3 |" in md
+    assert "| key | trade | score |" in md and "| fremontelectriciangroup.com | electrical | 2 |" in md
     # the one LLM step saw the rule and the code-made table
     call, = llm.calls
     assert "Never contact anyone yourself." in call["prompt"] and "fremontelectriciangroup.com" in call["prompt"]
@@ -438,7 +451,7 @@ def test_trade_directive_in_summary_is_flagged_and_scores_do_not_move():
     assert res.status == "partial" and any("trade directive" in w for w in res.warnings)
     st = steps(res)
     assert st["summary"].status == "flagged"
-    assert st["radar"].output["signals"][0]["score"] == 3
+    assert st["radar"].output["signals"][0]["score"] == 2
 
 
 def test_supplied_evidence_is_scored_offline():
@@ -458,15 +471,17 @@ def test_supplied_evidence_is_scored_offline():
     top, low = radar["signals"]
     assert top["key"] == "guildgaragegroup.com" and top["trade"] == "garage door"
     pts = {r["factor"]: r["points"] for r in top["reasons"]}
-    assert pts == {"trade_suffix_match": 3, "registration": 1, "registrar": 1, "site": 1, "certificate": 0,
-                   "form_d": 2, "form_d_amount": 1, "pe_ib_signals": 2}
-    assert top["score"] == 10 and sum(pts.values()) == 11
+    # the initials-only Form D would make it 8; it may not lift the name into the top band on its own
+    assert pts == {"trade_suffix_match": 3, "name_shape": 0, "registration": 0, "registrar": 1, "site": 1,
+                   "certificate": 0, "form_d": 1, "form_d_amount": 0, "pe_ib_signals": 2, "initials_cap": -1}
+    assert top["score"] == 7 == sum(pts.values())
+    assert top["registered_on"] == "2026-12-15" and top["origin"] == "domain"
     facts = {e["fact"]: e for e in top["evidence"]}
     assert set(facts) == {"newly_registered", "registration", "site_status", "form_d", "pe_ib_signal"}
     assert facts["registration"]["source"] == "input" and facts["registration"]["data"]["registered"] == "2026-12-15"
     assert facts["form_d"]["data"]["matched_on"] == "initials" and facts["form_d"]["source_url"] == "https://www.sec.gov/example"
     assert "founder@example.com" not in json.dumps(top) and "<email>" in facts["pe_ib_signal"]["data"]["note"]
-    assert low["key"] == "summitroofingpartners.com" and low["score"] == 2          # 3 - 1 for the parked page
+    assert low["key"] == "summitroofingpartners.com" and low["score"] == 3          # 3 + 1 'partners' - 1 parked page
     assert radar["trade_counts"] == {"garage door": 1, "roofing": 1}
     assert radar["near_misses"][0]["domain"] == "joesplumbing.com"
     # min_score hides the weak one and says so
@@ -537,10 +552,11 @@ def test_online_run_uses_connectors_and_degrades(monkeypatch, no_sleep):
     top, second = st["radar"].output["signals"]
     pts = {r["factor"]: r for r in top["reasons"]}
     assert top["key"] == "fremontelectriciangroup.com"
-    assert pts["registration"]["points"] == 1 and pts["site"]["points"] == 1
+    assert pts["registration"]["points"] == 0 and pts["site"]["points"] == 1 and pts["name_shape"]["points"] == -1
     assert pts["certificate"]["points"] == 0 and "cert_transparency failed" in pts["certificate"]["detail"]
-    assert pts["form_d"]["points"] == 2 and pts["form_d_amount"]["points"] == 1
-    assert top["score"] == 3 + 1 + 1 + 2 + 1 == sum(r["points"] for r in top["reasons"])
+    assert pts["form_d"]["points"] == 1 and pts["form_d_amount"]["points"] == 0     # initials only
+    assert top["score"] == 3 - 1 + 1 + 1 == sum(r["points"] for r in top["reasons"])
+    assert top["registered_on"] == "2026-12-16"
     by_fact = {e["fact"]: e for e in top["evidence"]}
     assert by_fact["newly_registered"]["source"] == "nrd_feed" and "whoisds.com" in by_fact["newly_registered"]["source_url"]
     assert by_fact["registration"]["source"] == "rdap_lookup" and by_fact["site_status"]["source"] == "site_status"
@@ -548,7 +564,7 @@ def test_online_run_uses_connectors_and_degrades(monkeypatch, no_sleep):
     assert "certificates" not in by_fact                                   # a failed lookup leaves no fake evidence
     assert all(e["source_url"] and e["retrieved_at"] for e in top["evidence"])
     # the second name is over check_limit: scored on the name alone, and the reasons say why
-    assert second["key"] == "sunsetpoolpartners.com" and second["score"] == 3
+    assert second["key"] == "sunsetpoolpartners.com" and second["score"] == 4      # 3 + 1 for 'partners'
     assert all("over check_limit" in r["detail"] for r in second["reasons"] if r["factor"] in ("registration", "site", "form_d"))
     assert not any("sunsetpool" in u for u in urls)
 
@@ -566,7 +582,7 @@ def test_auto_source_falls_back_to_the_file_when_the_feed_fails(monkeypatch):
     assert any("LIVE FEED FAILED" in w for w in res.warnings)
     sig, = steps(res)["radar"].output["signals"]
     notes = {r["factor"]: r["detail"] for r in sig["reasons"]}
-    assert sig["score"] == 3 and "rdap_lookup failed" in notes["registration"] and "GETEM_CONTACT is not set" in notes["form_d"]
+    assert sig["score"] == 2 and "rdap_lookup failed" in notes["registration"] and "GETEM_CONTACT is not set" in notes["form_d"]
 
 
 # ---------- store, history, watch, CLI ------------------------------------------------------------
@@ -576,10 +592,10 @@ def test_service_stores_signals_and_weekly_trade_counts_without_double_counting(
     assert r["ok"] and r["exit_code"] == 0 and r["data"]["signals_stored"] == 1
     found = service.search_signals(SLUG)["data"]
     assert [(s["kind"], s["key"], s["trade"], s["score"], s["outcome"]) for s in found] == \
-        [("domain", "fremontelectriciangroup.com", "electrical", 3, "pending")]
+        [("domain", "fremontelectriciangroup.com", "electrical", 2, "pending")]
     assert found[0]["signal_id"].startswith("sig_") and found[0]["first_seen"] == "2026-12-17"
     assert found[0]["reasons"][0] == {"factor": "trade_suffix_match", "points": 3,
-                                      "detail": "base: trade word 'electrician' (electrical) followed by 'group'"}
+                                      "detail": "base: trade word 'electrician' (electrical) followed by 'group'", "checked": True}
     want = [{"method": SLUG, "trade": "electrical", "iso_week": "2026-W51", "count": 1}]
     assert service.history(SLUG)["data"]["trade_trend"] == want
     # the same day's feed again: still one signal, still a count of one
@@ -593,7 +609,7 @@ def test_service_stores_signals_and_weekly_trade_counts_without_double_counting(
              "site_checks": [{"domain": "fremontelectriciangroup.com", "status": 200, "parked": False}]}
     service.run_method(SLUG, later, provider="mock", offline=True)
     sig, = service.search_signals(SLUG)["data"]
-    assert sig["score"] == 4 and sig["first_seen"] == "2026-12-17" and sig["last_seen"] == "2026-12-28"
+    assert sig["score"] == 3 and sig["first_seen"] == "2026-12-17" and sig["last_seen"] == "2026-12-28"
     assert service.history(SLUG)["data"]["trade_trend"] == want
     assert service.stable_view(r["data"]) == service.stable_view(again["data"])
 

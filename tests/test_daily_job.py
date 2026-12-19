@@ -4,10 +4,13 @@ Council findings 1 and 2: 'getem watch pe-rollup-radar' used to re-scan the bund
 sample day forever, and printed [ok] with exit 0 when every live source was down.
 """
 
+import gzip
 import io
 import json
 import zipfile
-from datetime import datetime, timedelta, timezone
+from datetime import date, timedelta
+
+import pytest
 
 import getem.connectors.rollup as rollup
 from getem import service
@@ -18,7 +21,17 @@ from getem.core.http import HTTPError
 from getem.store import Store
 
 RADAR = "pe-rollup-radar"
-YESTERDAY = (datetime.now(timezone.utc).date() - timedelta(days=1)).isoformat()
+# A fixed past day instead of the wall clock (see tests/test_daily_ops.py): the daily job's
+# clock is pinned to it below, so the job's "yesterday" is the same in any year and never
+# later than the store's pinned clock (conftest).
+TODAY = date(2026, 12, 15)
+YESTERDAY = (TODAY - timedelta(days=1)).isoformat()
+
+
+@pytest.fixture(autouse=True)
+def _job_clock(monkeypatch):
+    from getem import radar_ops
+    monkeypatch.setattr(radar_ops, "_today", lambda: TODAY)
 
 
 def nrd_zip(text):
@@ -69,8 +82,8 @@ def test_live_watch_scans_the_current_feed_day_and_keeps_the_raw_list(monkeypatc
     assert [s["key"] for s in service.search_signals(RADAR)["data"]] == ["texasroofinggroup.com"]
     assert service.search_signals(RADAR)["data"][0]["first_seen"] == YESTERDAY
     # the raw list is kept under GETEM_HOME (not the cache), one file per day
-    kept = home() / "feeds" / "nrd" / f"{YESTERDAY}.txt"
-    assert kept.read_text().split() == ["texasroofinggroup.com", "plainshop.com"]
+    kept = home() / "feeds" / "nrd" / f"{YESTERDAY}.txt.gz"   # compressed since the daily-ops work
+    assert gzip.decompress(kept.read_bytes()).decode().split() == ["texasroofinggroup.com", "plainshop.com"]
     assert not any("SAMPLE DATA" in w or "pins feed_date" in w for w in r["warnings"])
 
 

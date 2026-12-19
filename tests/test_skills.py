@@ -134,7 +134,7 @@ def test_no_stale_wording_in_any_skill_file(pattern, why):
 
 def test_every_getem_command_in_a_skill_is_a_real_subcommand():
     real = {"list", "describe", "example", "run", "watch", "history", "signals", "outcome", "approve", "serve", "mcp",
-            "doctor"}
+            "doctor", "recheck"}
     used = set()
     for p in md_files():
         text = p.read_text(encoding="utf-8")
@@ -188,14 +188,18 @@ def test_radar_skill_scoring_table_matches_the_code():
         [value] = [v for k, v in rows.items() if label_part in k]
         return [int(x) for x in value.replace(" ", "").split("/")]
     assert pts("(base)") == [R.BASE_POINTS]
+    assert pts("Name shape") == [R.POINTS["platform_shape"], R.POINTS["shop_shape"]]
     assert pts("Registered within") == [R.POINTS["registered_recent"], R.POINTS["registered_old"]]
+    assert pts("no record of the name") == [R.POINTS["rdap_not_found"]]
     assert pts("brand-protection registrar") == [R.POINTS["corporate_registrar"]]
     assert pts("Site is live") == [R.POINTS["site_live"], R.POINTS["site_parked"]]
     assert pts("TLS certificate") == [R.POINTS["certificate_issued"]]
-    assert pts("matched by name") == [R.POINTS["form_d_name"], R.POINTS["form_d_initials"]]
+    assert pts("matched by the full name") == [R.POINTS["form_d_name"], R.POINTS["form_d_initials"]]
+    assert pts("found nothing") == [R.POINTS["form_d_none"]]
     assert pts("offering is") == [R.POINTS["form_d_large"]]
     assert pts("supplied by the user") == [R.POINTS["pe_signals"]]
-    assert len(rows) == 8 == len(R.POINTS) - 2 + 0      # ten point entries: two rows hold a +/- pair each
+    assert len(rows) == 11 == len(R.POINTS) - 4 + 1     # fourteen point entries, four rows hold a pair, plus the base
+    assert f"at most +{R.SHAPE_CAP} / -{R.SHAPE_CAP}" in text and f"top band ({R.TOP_BAND}-10)" in text
     assert f"within {R.RECENT_DAYS} days" in text and f"more than {R.OLD_DAYS} days" in text
     assert f"${R.FORM_D_LARGE_USD:,}" in text and "Start at 3" in text and "clamp to 1-10" in text
     for word in R.DEFAULT_SUFFIXES:

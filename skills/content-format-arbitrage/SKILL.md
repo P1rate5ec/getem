@@ -51,7 +51,7 @@ A Markdown report with: run status, compliance results, a data-completeness tabl
 
 - Best existing implementation: [1of10 (outlier scores on every YouTube video)](https://1of10.com/blog/1of10-chrome-extension/)
 - State of the art: Outlier multipliers (views ÷ channel median) shown inline; daily outlier feeds by niche.
-- Go beyond: Format taxonomy via a vision-language model (hook type, layout, length, edit style), then weekly supply (posts per format) vs demand (median outlier score) — exactly Angus's chart, automated.
+- Go beyond: Format taxonomy via a vision-language model (hook type, layout, length, edit style), then weekly supply (posts per format) vs demand (median outlier score) — exactly the creator's chart, automated.
 - Go beyond: Alert when a format's demand is rising while supply is flat.
 - Full landscape: references/sota-2026.md
 

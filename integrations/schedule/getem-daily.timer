@@ -1,0 +1,12 @@
+# systemd user timer for getem-daily.service: every day at 08:30 machine time.
+# Persistent=true runs a missed job at the next boot (and getem catches up missed feed days).
+[Unit]
+Description=Run the getem daily Roll-Up Radar job every day
+
+[Timer]
+OnCalendar=*-*-* 08:30:00
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

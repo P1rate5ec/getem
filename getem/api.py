@@ -12,35 +12,41 @@ Safety model
 - A request with an Origin header must name this server's own origin, and a
   browser request marked cross-site by Sec-Fetch-Site is refused unless it is a
   plain top-level navigation. That stops cross-site request forgery.
-- Every non-GET call needs "Authorization: Bearer <token>". The token lives in
-  <GETEM_HOME>/api_token (mode 600) and is compared in constant time.
+- Everything except /api/health and /static/ needs a login (finding 10):
+  either "Authorization: Bearer <token>" (scripts, webhooks) or the browser session
+  cookie. The token lives in <GETEM_HOME>/api_token (mode 600) and is compared in
+  constant time. Webhooks take the bearer token only.
+- State-changing browser calls also need the session's CSRF token in X-Getem-CSRF.
 - Bodies are JSON only (Content-Type: application/json) and capped in size.
 - No CORS headers are ever sent, so no other origin can read a response.
 - Tokens and request bodies are never logged. A handler exception becomes a 500
   envelope with the exception type only, never a traceback.
 
-How the web UI gets the token
-  The page shell (templates/index.html) is rendered with the token in a
-  <meta name="getem-token"> tag, and the page's own script (served from /static)
-  reads it and sends it as the Bearer token on POST calls. This is safe because the
-  shell is only served to a request that passed the Host and Origin checks above,
-  it is sent with no CORS headers, "Cache-Control: no-store" and
-  "X-Frame-Options: DENY", so a page on another origin can neither read the HTML
-  (same-origin policy) nor frame it, and a DNS-rebinding page never gets it because
-  its Host header is not loopback. Anyone who can already read 127.0.0.1 responses
-  as the local user can read the token file too, so the tag gives them nothing new.
+How the browser logs in (the API token is never served to anyone)
+  `getem serve` prints a one-time login link: /login?code=<code>. The code is random,
+  works once, and expires after LOGIN_CODE_TTL_S. Opening it starts a session: an
+  HttpOnly, SameSite=Strict cookie (getem_session_<port>) that lasts SESSION_TTL_S and
+  lives only in this server's memory, so restarting the server logs everyone out. The
+  page shell is served only to a logged-in browser and carries that session's CSRF token
+  in <meta name="getem-csrf">; the page's script sends it back as X-Getem-CSRF on POST
+  calls. A new link can be made while the server runs with POST /api/login-link and the
+  bearer token. A local program that is not logged in gets a "please log in" page and
+  401 answers: no token, no runs, no contact details.
 """
 
 from __future__ import annotations
 
 import hmac
 import html
+import http.cookies
 import json
 import os
 import re
 import secrets
 import stat
 import sys
+import threading
+import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
@@ -54,6 +60,11 @@ BIND_HOST = "127.0.0.1"  # constant on purpose: see the module docstring
 DEFAULT_PORT = 8765
 MAX_BODY_BYTES = 2 * 1024 * 1024
 TOKEN_FILE = "api_token"
+LOGIN_CODE_TTL_S = 300          # a login link works once, within 5 minutes
+SESSION_TTL_S = 12 * 3600       # a browser session lasts 12 hours
+MAX_SESSIONS = 32
+MAX_LOGIN_CODES = 16
+CSRF_HEADER = "X-Getem-CSRF"
 
 _SEGMENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-]{0,127}$")
 _STATIC_TYPES = {
@@ -100,7 +111,7 @@ def api_token() -> str:
             except OSError:
                 pass
             return tok
-        path.parent.mkdir(parents=True, exist_ok=True)
+        env.make_private_dir(path.parent)
         if tok is not None:  # an empty file: replace it
             try:
                 path.unlink()
@@ -225,15 +236,47 @@ class Handler(BaseHTTPRequestHandler):
             if not navigation:
                 raise _Reply(403, _refusal("cross-site requests are refused"))
 
-    def _check_token(self) -> None:
+    def _has_bearer(self) -> bool:
         auth = self.headers.get("Authorization") or ""
         scheme, _, given = auth.partition(" ")
         given = given.strip()
-        ok = scheme.lower() == "bearer" and bool(given) and hmac.compare_digest(
+        return scheme.lower() == "bearer" and bool(given) and hmac.compare_digest(
             given.encode("utf-8", "replace"), api_token().encode("utf-8"))
-        if not ok:
+
+    def _check_token(self) -> None:
+        if not self._has_bearer():
             raise _Reply(401, _refusal("missing or wrong bearer token (see the api_token file in GETEM_HOME)"),
                          {"WWW-Authenticate": 'Bearer realm="getem"'})
+
+    def _session(self) -> dict[str, Any] | None:
+        """This request's live browser session, or None."""
+        raw = self.headers.get("Cookie")
+        if not raw or len(raw) > 8192:
+            return None
+        try:
+            jar = http.cookies.SimpleCookie()
+            jar.load(raw)
+        except http.cookies.CookieError:
+            return None
+        morsel = jar.get(self.server.cookie_name)
+        return self.server.find_session(morsel.value) if morsel is not None else None
+
+    def _check_read(self) -> None:
+        """A GET needs the bearer token or a browser session."""
+        if not (self._has_bearer() or self._session()):
+            raise _Reply(401, _refusal("log in first: open the login link that 'getem serve' printed, "
+                                       "or send the bearer token"), {"WWW-Authenticate": 'Bearer realm="getem"'})
+
+    def _check_write(self) -> None:
+        """A POST needs the bearer token, or a browser session plus its CSRF token."""
+        if self._has_bearer():
+            return
+        sess = self._session()
+        if sess is None:
+            self._check_token()  # raises the usual 401
+        given = (self.headers.get(CSRF_HEADER) or "").strip()
+        if not given or not hmac.compare_digest(given.encode("utf-8", "replace"), sess["csrf"].encode("utf-8")):
+            raise _Reply(403, _refusal(f"missing or wrong {CSRF_HEADER} header"))
 
     def _read_json(self) -> Any:
         ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
@@ -286,7 +329,10 @@ class Handler(BaseHTTPRequestHandler):
                 if self.command in ("GET", "HEAD"):
                     self._get(path, query)
                 elif self.command == "POST":
-                    self._check_token()
+                    if path.startswith("/webhook/") or path == "/api/login-link":
+                        self._check_token()  # webhooks and new login links: the bearer token only
+                    else:
+                        self._check_write()
                     self._post(path, query)
                 else:
                     raise _Reply(405, _refusal(f"{self.command} is not supported"), {"Allow": "GET, HEAD, POST"})
@@ -321,8 +367,15 @@ class Handler(BaseHTTPRequestHandler):
     def _get(self, path: str, q: dict[str, str]) -> None:
         if path.startswith("/static/"):
             return self._static(path)
-        if path == "/api/health":
+        if path == "/api/health":  # the only open route: it reveals nothing about the data
             return self._result(service.envelope("ok", {"service": "getem", "version": __version__}))
+        if path == "/login":
+            return self._login(q)
+        if not path.startswith(("/api/", "/webhook/")) and facets.is_ui_path(path):
+            if not (self._session() or self._has_bearer()):
+                return self._login_page(401, "Log in to use getem.")
+            return self._page()
+        self._check_read()
         if path == "/api/facets":
             return self._result(service.envelope("ok", facets.payload()))
         if path == "/api/methods":
@@ -336,14 +389,24 @@ class Handler(BaseHTTPRequestHandler):
             return self._result(service.list_approvals(q.get("status") or None))
         if path == "/api/doctor":
             return self._result(service.doctor())
+        if path == "/api/brief":
+            return self._brief(q)
+        if path == "/api/scoreboard":
+            return self._result(service.scoreboard(q.get("method") or "pe-rollup-radar"))
+        if path == "/api/ledger":
+            return self._result(service.feed_ledger(q.get("method") or "pe-rollup-radar",
+                                                    lookback=_int_arg(q, "lookback", 0, 0, 30) or None))
+        if path == "/api/signals/export":
+            return self._signals_export(q)
+        m = re.fullmatch(r"/api/signals/([A-Za-z0-9_]{1,64})/history", path)
+        if m:
+            return self._result(service.signal_history(m.group(1)))
         for prefix, fn in (("/api/methods/", service.describe_method), ("/api/example/", service.example_input),
                            ("/api/playbook/", service.get_playbook), ("/api/runs/", service.get_run)):
             seg = self._one(path, prefix)
             if seg is not None:
                 return self._result(fn(seg))
-        if not path.startswith(("/api/", "/webhook/")) and facets.is_ui_path(path):
-            return self._page()
-        raise _Reply(404, _refusal(f"no such route: GET {path[:120]}"))
+        raise _Reply(404, _refusal("no such route"))
 
     def _signals(self, q: dict[str, str]) -> None:
         filters = {"q": q.get("q") or None, "trade": q.get("trade") or None,
@@ -361,13 +424,67 @@ class Handler(BaseHTTPRequestHandler):
             raise _Reply(422, _refusal("format must be json or csv"))
         self._result(service.search_signals(method, **filters))
 
+    def _brief(self, q: dict[str, str]) -> None:
+        """GET /api/brief?week=2026-W51&top=10&people=1&format=json|md. format=md answers the
+        Markdown file itself (a download); json the usual envelope with data.markdown."""
+        fmt = (q.get("format") or "json").lower()
+        if fmt not in ("json", "md"):
+            raise _Reply(422, _refusal("format must be json or md"))
+        r = service.weekly_brief(q.get("method") or "pe-rollup-radar", week=q.get("week") or None,
+                                 top=_int_arg(q, "top", 10, 1, 100), include_people=_flag_arg(q, "people"))
+        if fmt == "md" and r["ok"]:
+            name = f"getem-brief-{r['data']['week']}.md"   # the week is validated: digits, '-' and 'W'
+            return self._send(200, r["data"]["markdown"].encode("utf-8"), "text/markdown; charset=utf-8",
+                              {"Content-Disposition": f'attachment; filename="{name}"'})
+        self._result(r)
+
+    def _signals_export(self, q: dict[str, str]) -> None:
+        """GET /api/signals/export?format=json|csv plus the /api/signals filters: the fixed,
+        versioned export layout (up to 1000 signals)."""
+        filters = {"q": q.get("q") or None, "trade": q.get("trade") or None,
+                   "min_score": q.get("min_score") or None, "outcome": q.get("outcome") or None,
+                   "limit": q.get("limit") or 1000}
+        method = q.get("method") or None
+        fmt = (q.get("format") or "json").lower()
+        if fmt == "csv":
+            r = service.signals_csv(method, **filters)
+            if r["ok"]:
+                return self._send(200, r["data"]["csv"].encode("utf-8"), "text/csv; charset=utf-8",
+                                  {"Content-Disposition": 'attachment; filename="getem-signals-export.csv"'})
+            return self._result(r)
+        if fmt != "json":
+            raise _Reply(422, _refusal("format must be json or csv"))
+        self._result(service.signals_export(method, **filters))
+
     def _page(self) -> None:
-        """The page shell. See the module docstring for why the token may be in it."""
+        """The page shell, for a logged-in browser only. It carries the session's CSRF
+        token, never the API token."""
+        sess = self._session()
         tpl = (TEMPLATES_DIR / "index.html").read_text(encoding="utf-8")
-        page = tpl.replace("{{token}}", html.escape(api_token(), quote=True)).replace(
+        page = tpl.replace("{{csrf}}", html.escape(sess["csrf"] if sess else "", quote=True)).replace(
             "{{version}}", html.escape(__version__, quote=True))
         self._send(200, page.encode("utf-8"), "text/html; charset=utf-8",
                    {"Content-Security-Policy": CSP, "Cross-Origin-Opener-Policy": "same-origin"})
+
+    def _login_page(self, code: int, message: str) -> None:
+        """A static 'please log in' page. It echoes nothing from the request."""
+        page = (LOGIN_PAGE.replace("{{message}}", html.escape(message, quote=True))
+                .replace("{{version}}", html.escape(__version__, quote=True)))
+        self._send(code, page.encode("utf-8"), "text/html; charset=utf-8",
+                   {"Content-Security-Policy": CSP, "Cross-Origin-Opener-Policy": "same-origin"})
+
+    def _login(self, q: dict[str, str]) -> None:
+        """GET /login?code=...: trade a one-time code for a session cookie."""
+        code = q.get("code") or ""
+        if self.command != "GET":  # a HEAD (link preview, prefetch check) never spends the code
+            return self._login_page(200, "Open this link in your browser to log in.")
+        if not code or not self.server.redeem_login_code(code):
+            return self._login_page(401, "That login link is wrong, already used or expired. "
+                                         "Run 'getem serve' again (or POST /api/login-link) for a new one.")
+        sid = self.server.new_session()
+        cookie = (f"{self.server.cookie_name}={sid}; Path=/; HttpOnly; SameSite=Strict; "
+                  f"Max-Age={SESSION_TTL_S}")
+        self._send(303, b"", "text/plain; charset=utf-8", {"Location": "/", "Set-Cookie": cookie})
 
     def _static(self, path: str) -> None:
         name = self._one(path, "/static/")
@@ -382,6 +499,18 @@ class Handler(BaseHTTPRequestHandler):
 
     # -- POST -------------------------------------------------------------------------
     def _post(self, path: str, q: dict[str, str]) -> None:
+        if path == "/api/login-link":
+            self._json_object(set())
+            return self._result(service.envelope("ok", {"url": self.server.new_login_url(),
+                                                        "expires_in_s": LOGIN_CODE_TTL_S}))
+        if path == "/api/logout":
+            self._json_object(set())
+            sess = self._session()
+            if sess is not None:
+                self.server.end_session(sess["id"])
+            return self._send_envelope(200, service.envelope("ok", {"logged_out": sess is not None}),
+                                       {"Set-Cookie": f"{self.server.cookie_name}=; Path=/; HttpOnly; "
+                                                      "SameSite=Strict; Max-Age=0"})
         if path == "/api/run":
             body = self._json_object(_RUN_FIELDS)
             return self._run(_str_field(body, "method", required=True), body.get("input", {}),
@@ -389,10 +518,20 @@ class Handler(BaseHTTPRequestHandler):
                              offline=_bool_field(body, "offline"), dry_run=_bool_field(body, "dry_run"),
                              surface=self._surface())
         if path == "/api/outcome":
-            body = self._json_object({"signal_id", "outcome", "note"})
+            body = self._json_object({"signal_id", "outcome", "note", "confirmed_on", "proof_url"})
             return self._result(service.record_outcome(
                 _str_field(body, "signal_id", required=True), _str_field(body, "outcome", required=True),
-                _str_field(body, "note"), surface=self._surface()))
+                _str_field(body, "note"), surface=self._surface(),
+                confirmed_on=_str_field(body, "confirmed_on"), proof_url=_str_field(body, "proof_url")))
+        if path == "/api/recheck":
+            body = self._json_object({"method", "limit", "offline"})
+            limit = body.get("limit", 25)
+            if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 200:
+                raise _Reply(422, _refusal("limit must be a whole number from 1 to 200"))
+            return self._result(service.recheck_form_d(_str_field(body, "method") or "pe-rollup-radar", limit=limit,
+                                                       offline=_bool_field(body, "offline"), surface=self._surface()))
+        if path == "/api/replay":
+            return self._replay(self._json_object({"method", "source", "provider", "dry_run"}))
         seg = self._one(path, "/api/approvals/")
         if seg is not None:
             body = self._json_object({"decision", "note"})
@@ -401,7 +540,25 @@ class Handler(BaseHTTPRequestHandler):
         seg = self._one(path, "/webhook/")
         if seg is not None:
             return self._webhook(seg, q)
-        raise _Reply(404, _refusal(f"no such route: POST {path[:120]}"))
+        raise _Reply(404, _refusal("no such route"))
+
+    def _replay(self, body: dict[str, Any]) -> None:
+        """POST /api/replay {source: 'YYYY-MM-DD' | 'FIRST..LAST' | 'all', method?, provider?, dry_run?}.
+        Only days already kept in the feed archive: a file path is never taken over HTTP, so this
+        route cannot read other files on the machine. Providers as on POST /api/run."""
+        source = (_str_field(body, "source", required=True) or "").strip()
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}(\.\.\d{4}-\d{2}-\d{2})?|all", source):
+            raise _Reply(422, _refusal("source must be a kept feed day (YYYY-MM-DD), a range FIRST..LAST or 'all'"))
+        provider, dry_run, surface = _str_field(body, "provider"), _bool_field(body, "dry_run"), self._surface()
+        notes: list[str] = []
+        if surface == "web":
+            provider, notes, err = local_provider(provider, dry_run)
+            if err:
+                raise _Reply(422, _refusal(err))
+        r = service.replay(_str_field(body, "method") or "pe-rollup-radar", source, provider=provider or None,
+                           dry_run=dry_run, surface=surface)
+        r["warnings"] = notes + list(r.get("warnings") or [])
+        self._result(r)
 
     def _run(self, method: str, data: Any, *, provider: str | None, model: str | None, offline: bool,
              dry_run: bool, surface: str) -> None:
@@ -430,9 +587,91 @@ class Handler(BaseHTTPRequestHandler):
 
 # -- server -----------------------------------------------------------------------------
 
+LOGIN_PAGE = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>getem: log in</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main id="main" class="login">
+<h1>getem <span class="version">v{{version}}</span></h1>
+<p>{{message}}</p>
+<p>Open the one-time login link that <code>getem serve</code> printed in its terminal.
+A link works once and expires after a few minutes. Scripts can use the bearer token
+from the <code>api_token</code> file in GETEM_HOME instead.</p>
+</main>
+</body>
+</html>
+"""
+
+
 class LoopbackServer(ThreadingHTTPServer):
+    """The HTTP server plus its in-memory login codes and browser sessions."""
+
     daemon_threads = True
     quiet = True
+
+    def __init__(self, *a: Any, **kw: Any) -> None:
+        super().__init__(*a, **kw)
+        self._auth_lock = threading.Lock()
+        self._codes: dict[str, float] = {}       # one-time login code -> expiry (monotonic)
+        self._sessions: dict[str, dict[str, Any]] = {}
+
+    @property
+    def cookie_name(self) -> str:
+        return f"getem_session_{self.server_address[1]}"
+
+    def new_login_url(self) -> str:
+        """A fresh one-time login link (valid LOGIN_CODE_TTL_S, single use)."""
+        code = secrets.token_urlsafe(24)
+        now = time.monotonic()
+        with self._auth_lock:
+            self._codes = {c: t for c, t in self._codes.items() if t > now}
+            while len(self._codes) >= MAX_LOGIN_CODES:
+                self._codes.pop(next(iter(self._codes)))
+            self._codes[code] = now + LOGIN_CODE_TTL_S
+        return f"http://{BIND_HOST}:{self.server_address[1]}/login?code={code}"
+
+    def redeem_login_code(self, given: str) -> bool:
+        """True once for a live code; the code is spent either way it matches."""
+        now = time.monotonic()
+        g = given.encode("utf-8", "replace")
+        with self._auth_lock:
+            hit = None
+            for c in list(self._codes):  # constant-time compare against each live code
+                if hmac.compare_digest(g, c.encode("utf-8")):
+                    hit = c
+            if hit is None:
+                return False
+            return self._codes.pop(hit) > now
+
+    def new_session(self) -> str:
+        sid = secrets.token_urlsafe(32)
+        now = time.monotonic()
+        with self._auth_lock:
+            self._sessions = {k: v for k, v in self._sessions.items() if v["expires"] > now}
+            while len(self._sessions) >= MAX_SESSIONS:
+                self._sessions.pop(next(iter(self._sessions)))
+            self._sessions[sid] = {"id": sid, "csrf": secrets.token_urlsafe(32), "expires": now + SESSION_TTL_S}
+        return sid
+
+    def find_session(self, given: str) -> dict[str, Any] | None:
+        now = time.monotonic()
+        g = given.encode("utf-8", "replace")
+        with self._auth_lock:
+            hit = None
+            for sid, sess in self._sessions.items():
+                if hmac.compare_digest(g, sid.encode("utf-8")):
+                    hit = sess
+            return hit if hit is not None and hit["expires"] > now else None
+
+    def end_session(self, sid: str) -> None:
+        with self._auth_lock:
+            self._sessions.pop(sid, None)
 
 
 def make_server(port: int = DEFAULT_PORT) -> ThreadingHTTPServer:
@@ -448,12 +687,19 @@ def serve(port: int = DEFAULT_PORT, quiet: bool = False) -> int:
         print(f"getem serve: cannot listen on {BIND_HOST}:{port}: {e.strerror or e}", file=sys.stderr)
         return 1
     srv.quiet = bool(quiet)
+    still_loose = env.harden_home()  # owner-only data folder, token, database, feeds archive
     api_token()  # create the token file now, so the path below exists
     url = f"http://{BIND_HOST}:{srv.server_address[1]}"
     print(f"getem {__version__} is serving on {url}  (this computer only)")
-    print(f"  web UI : {url}/")
+    print(f"  web UI : {srv.new_login_url()}")
+    print(f"           (one-time login link: works once, within {LOGIN_CODE_TTL_S // 60} minutes; keep it private)")
     print(f"  API    : {url}/api/health")
-    print(f"  token  : {token_path()}  (needed for POST calls; keep it private)")
+    print(f"  token  : {token_path()}  (needed for API calls and webhooks; keep it private)")
+    for fix in env.PERMISSION_FIXES:
+        print(f"  fixed  : permissions {fix}")
+    for item in still_loose:
+        print(f"  WARNING: {item['path']} is mode {item['mode']} (want {item['want']}) and could not be fixed",
+              file=sys.stderr)
     print("  stop   : Ctrl-C", flush=True)
     try:
         srv.serve_forever()

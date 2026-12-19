@@ -43,7 +43,13 @@ def _cell(s: Any) -> str:
     return "—" if s is None else str(s).replace("|", "/").replace("\n", " ")
 
 
+MAX_COLS = 10
+
+
 def _table(rows: list[Any], limit: int = 25) -> str | None:
+    """Rows of dicts as a Markdown table: the scalar fields, at most MAX_COLS of them in
+    the order they first appear. Fields past that are named under the table (they stay in
+    the JSON output), so a record that grows a field never makes the whole table vanish."""
     if not rows or not all(isinstance(r, dict) for r in rows):
         return None
     cols: list[str] = []
@@ -51,12 +57,15 @@ def _table(rows: list[Any], limit: int = 25) -> str | None:
         for k, v in r.items():
             if k not in cols and not isinstance(v, (dict, list)):
                 cols.append(k)
-    if not cols or len(cols) > 10:
+    if not cols:
         return None
-    lines = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
+    cols, extra = cols[:MAX_COLS], cols[MAX_COLS:]
+    lines = ["| " + " | ".join(_cell(c) for c in cols) + " |", "|" + "---|" * len(cols)]
     lines += ["| " + " | ".join(_cell(r.get(c, "")) for c in cols) + " |" for r in rows[:limit]]
     if len(rows) > limit:
         lines.append(f"\n_{len(rows) - limit} more rows in the JSON output._")
+    if extra:
+        lines.append(f"\n_More fields in the JSON output: {_cell(', '.join(extra))}._")
     return "\n".join(lines)
 
 

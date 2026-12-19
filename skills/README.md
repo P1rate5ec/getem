@@ -1,7 +1,7 @@
 # getem skills
 
-30 self-contained skills, one folder per method: the 29 Angus Sewell methods plus #30 Roll-Up Radar
-(`pe-rollup-radar`). Each folder has a `SKILL.md` (YAML frontmatter with `name` and `description`,
+30 self-contained skills, one folder per method: the flagship #30 Roll-Up Radar (`pe-rollup-radar`)
+plus 29 earlier methods from the source videos. Each folder has a `SKILL.md` (YAML frontmatter with `name` and `description`,
 then goal, hard rules, quick path, inputs, manual path, output, caveats and references),
 `references/` (evidence with sources, the exact prompts, the 2025-2026 landscape) and
 `assets/example-input.json` (the same input as `examples/<slug>.json`). They need no code: any agent

@@ -4,7 +4,7 @@
 
 **What the original video teaches:** Black Rifle Coffee rode the Starbucks boycott. Scrape forums for angry posts asking what to buy instead, white-label a competing product, and give equity to influencers who are already hate-posting. (Full detail from the TikTok version.)
 
-**What the research found:** Black Rifle got national attention in 2017 by pledging to hire 10,000 veterans in response to Starbucks' pledge to hire refugees. Angus notes that this playbook is common among political grifters.
+**What the research found:** Black Rifle got national attention in 2017 by pledging to hire 10,000 veterans in response to Starbucks' pledge to hire refugees. The creator notes that this playbook is common among political grifters.
 
 **Critical analysis:** Spotting unmet demand from anger is valid market research. Building a brand mainly on outrage is fragile and polarising, and white-label products are easy to copy. Giving equity to influencers has legal and disclosure duties.
 
