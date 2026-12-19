@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  macOS launchd agent: the getem daily Roll-Up Radar job, every day at 08:30.
+  Install:
+    1. Replace YOUR_USER below (three places) with your macOS user name, and the checkout path
+       if getem is not in ~/getem.
+    2. cp integrations/schedule/com.getem.daily.plist ~/Library/LaunchAgents/
+    3. launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.getem.daily.plist
+  Run it now once:  launchctl kickstart gui/$(id -u)/com.getem.daily
+  Remove:           launchctl bootout gui/$(id -u)/com.getem.daily
+  If the Mac was asleep at 08:30 the job runs when it wakes; if it was off, the next day's
+  run catches up the missed feed days.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.getem.daily</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/Users/YOUR_USER/getem/integrations/schedule/getem-daily.sh</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>8</integer>
+    <key>Minute</key>
+    <integer>30</integer>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>/Users/YOUR_USER/Library/Logs/getem-daily.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/YOUR_USER/Library/Logs/getem-daily.log</string>
+  <key>ProcessType</key>
+  <string>Background</string>
+</dict>
+</plist>

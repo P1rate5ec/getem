@@ -1,0 +1,22 @@
+# systemd user service: one getem daily Roll-Up Radar job.
+# Install (as your own user, no sudo):
+#   mkdir -p ~/.config/systemd/user
+#   cp integrations/schedule/getem-daily.service integrations/schedule/getem-daily.timer ~/.config/systemd/user/
+#   (edit the ExecStart path below if your checkout is not ~/getem)
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now getem-daily.timer
+#   loginctl enable-linger "$USER"     # so it also runs when you are not logged in
+# Check: systemctl --user list-timers getem-daily.timer ; journalctl --user -u getem-daily -n 50
+[Unit]
+Description=getem daily Roll-Up Radar (feed run with catch-up, then Form D re-check)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/getem/integrations/schedule/getem-daily.sh
+# Exit 5 means "ran, but a day or a source is missing": shown as a failed unit on purpose,
+# so `systemctl --user --failed` tells you to look. Remove the next line to hide it.
+# SuccessExitStatus=5
+Nice=10
+TimeoutStartSec=2h

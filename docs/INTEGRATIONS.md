@@ -60,7 +60,7 @@ Rules it always follows:
 - robots.txt is checked before every fetch, and again for the final address after a
   redirect. A disallowed page is reported with a note and never requested. If
   robots.txt cannot be checked, the page is not fetched.
-- It sends getem's honest User-Agent (set `GETEM_CONTACT` so site owners can reach you).
+- It sends getem's honest, generic User-Agent (`getem/<version> (research tool)`). Your `GETEM_CONTACT` is sent to `sec.gov` only, never to the sites you fetch.
 - `GETEM_OFFLINE`, `GETEM_NET_DENY` and `GETEM_NET_ALLOW` apply.
 - One second between two requests to the same site.
 - It never uses Scrapling's stealth or browser fetchers, browser impersonation,
@@ -134,6 +134,22 @@ came from), `retrieved_at`, `watch_uuid`, `title`, `last_changed`, `last_checked
 Not verified against a running changedetection.io: the endpoints and fields come
 from its published API spec and the tests use a stand-in server.
 
+### 1.4 Local services and the network rails
+
+getem's HTTP client refuses loopback and private addresses by default (so a page fetch or
+a probe can never reach a service on your machine or network). Two narrow exceptions:
+
+- The configured changedetection.io URL (`GETEM_CHANGEDETECTION_URL`) and the configured
+  Ollama URL (`GETEM_OLLAMA_URL`, default `http://localhost:11434`) are opened for their own
+  connector or model calls only. Nothing else needs to be set for them.
+- Any other local service, for example another OpenAI-compatible model server, must be
+  named exactly in `GETEM_NET_ALLOW_LOCAL` as `host:port` pairs, comma-separated
+  (`GETEM_NET_ALLOW_LOCAL=127.0.0.1:1234`). There is no wildcard, and link-local or
+  cloud-metadata addresses cannot be opened at all.
+
+`GETEM_OFFLINE`, `GETEM_NET_DENY` and `GETEM_NET_ALLOW` apply to every call, and are checked
+again on every redirect hop.
+
 ## 2. The local Docker stack
 
 `integrations/docker-compose.yml` runs changedetection.io and Activepieces (with the
@@ -169,7 +185,16 @@ curl -sS -X POST "http://127.0.0.1:8765/webhook/government-bid-arbitrage" \
 
 The body is the method's input, or `{"input": {...}, "offline": true, "dry_run": true}`.
 The answer is the service envelope (`ok`, `status`, `exit_code`, `data`, `errors`,
-`warnings`). HTTP 200 is ok or partial, 400 invalid input, 403 blocked, 404 unknown method.
+`warnings`). HTTP 200 is ok or partial, 400 invalid input, 401 missing or wrong token,
+403 blocked, 404 unknown method.
+
+Webhooks take the bearer token only (a browser login does not work for them). Every other
+route also needs a login or the token; only `GET /api/health` is open. So a flow that reads
+results (`/api/signals`, `/api/history`, ...) sends the same `Authorization` header.
+
+A webhook call to `pe-rollup-radar` is one run for one day. It does not catch up missed
+days, keep the gap ledger or run the Form D re-check. For the daily radar use the job in
+`integrations/schedule/` (see `docs/DAILY_RUN.md`), and let a flow react to its results.
 
 Examples are in `integrations/webhooks/`: a shell script, two payloads, an n8n
 workflow and the settings for an Activepieces HTTP step.

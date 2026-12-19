@@ -1,5 +1,5 @@
 """getem: pluggable research-and-workflow tools derived from a critical
-review of 29 methods taught by creator Angus Sewell.
+review of 29 methods taught in a creator's short videos.
 
 Every tool shares one pipeline: typed input -> compliance checks -> steps
 (gather / analyze / llm) -> structured result + Markdown report.

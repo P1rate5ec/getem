@@ -1,0 +1,5 @@
+# getem daily Roll-Up Radar, every day at 08:30 machine time.
+# Install: crontab -e, paste the line below, and change the path to your checkout.
+# cron does not run while the computer is off; getem catches up missed days (up to 7)
+# on the next run, as long as the free list still has them.
+30 8 * * * $HOME/getem/integrations/schedule/getem-daily.sh >/dev/null 2>&1

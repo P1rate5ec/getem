@@ -4,11 +4,20 @@ import { h, api, badge, notices, pageHead, routeLink, show, empty, clear } from 
 
 export async function render(ctx) {
   const { env } = await api("/api/methods");
-  const methods = Array.isArray(env.data) ? env.data : [];
+  // the flagship first, then the rest in their usual order (the API order is unchanged)
+  const all = Array.isArray(env.data) ? env.data : [];
+  const methods = [...all.filter((m) => m.flagship), ...all.filter((m) => !m.flagship)];
   ctx.root.append(pageHead("Methods",
     "Each method is a checked pipeline: validate, compliance, gather, analyse, write. Verdicts and risks come from the research report."));
   const n = notices(env);
   if (n) ctx.root.append(n);
+  const flag = methods.find((m) => m.flagship);
+  if (flag) {
+    ctx.root.append(h("section", { class: "callout" },
+      h("strong", { text: `Flagship: ${show(flag.title)}` }),
+      h("p", { text: "A daily scan of newly registered .com names for the start of a private-equity roll-up of a local trade. Research aid, not investment advice." }),
+      h("p", { class: "actions" }, routeLink("/radar", "Run today's radar", "btn btn-primary"))));
+  }
 
   const search = h("input", { type: "search", id: "f-q", placeholder: "Search title, slug, tag…", autocomplete: "off" });
   const uniq = (key) => [...new Set(methods.map((m) => m[key]).filter(Boolean))].sort();
@@ -28,7 +37,8 @@ export async function render(ctx) {
     return h("article", { class: "card" },
       h("h2", null, routeLink(`/methods/${encodeURIComponent(m.slug)}`, show(m.title))),
       h("p", { class: "slug" }, h("code", { text: show(m.slug) })),
-      h("p", { class: "badges" }, badge("verdict", m.verdict), badge("risk", m.risk),
+      h("p", { class: "badges" }, m.flagship ? h("span", { class: "badge badge-good", text: "flagship" }) : null,
+        badge("verdict", m.verdict), badge("risk", m.risk),
         m.fetches_data ? h("span", { class: "badge badge-plain", text: "fetches data" }) : null),
       h("p", { class: "summary", text: show(m.summary) }),
       (m.tags || []).length ? h("p", { class: "tags" }, m.tags.map((t) => h("span", { class: "tag", text: t }))) : null);
