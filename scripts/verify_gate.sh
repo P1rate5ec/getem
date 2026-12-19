@@ -191,7 +191,6 @@ import json, sys
 lines = [json.loads(x) for x in open(sys.argv[1], encoding="utf-8") if x.strip()]
 tools = next(r["result"]["tools"] for r in lines if r.get("id") == 2)
 assert len(tools) > 0
-print(len(tools), "tools", file=sys.stderr)
 PY
 then pass "getem mcp: initialize + tools/list" "($(python3 -c "import json,sys; print(len(next(json.loads(l)['result']['tools'] for l in open(sys.argv[1]) if l.strip() and json.loads(l).get('id')==2)))" "$LOG/mcp.log") tools)"
 else fail "getem mcp: initialize + tools/list" "(log: $LOG/mcp.log)"; fi
