@@ -452,7 +452,7 @@ def test_webhook_body_forms(client):
 INIT = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
         "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}}
 EXPECTED_TOOLS = {"list_methods", "describe_method", "get_playbook", "example_input", "run_method", "history",
-                  "search_signals", "list_approvals"}
+                  "search_signals", "list_approvals", "weekly_brief", "scoreboard", "feed_ledger"}
 
 
 def test_mcp_handshake_and_tool_list():

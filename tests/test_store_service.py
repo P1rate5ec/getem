@@ -757,6 +757,7 @@ def test_every_public_service_function_returns_the_envelope():
         "signals_export": service.signals_export(RADAR),
         "signal_history": service.signal_history(sid),
         "scoreboard": service.scoreboard(RADAR),
+        "weekly_brief": service.weekly_brief(RADAR),
         "set_watch_input": service.set_watch_input(RADAR, load(RADAR)),
         "watch": service.watch(RADAR, offline=True, provider="mock"),
         "feed_ledger": service.feed_ledger(RADAR),

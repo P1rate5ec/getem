@@ -2,6 +2,7 @@
 // Scores and reasons are computed in code by the method; this page only shows them.
 
 import { h, api, badge, notices, pageHead, routeLink, show, clear, table, when, empty, qs, pre, loading, extLink, safeUrl, DASH } from "/static/core.js";
+import { gapsBlock } from "/static/radar-gaps.js";
 
 const OUTCOMES = [["confirmed", "Confirmed"], ["false", "False alarm"], ["pending", "Reset to pending"]];
 
@@ -75,7 +76,8 @@ export async function render(ctx) {
       } } })));
     return [
       h("td", null, h("span", { class: `score score-${scoreTone(s.score)}`, text: show(s.score) })),
-      h("td", null, h("strong", { text: show(s.key) }), h("div", { class: "muted small", text: show(s.kind) }), why),
+      h("td", null, h("strong", null, routeLink(`/signals/${encodeURIComponent(s.signal_id)}`, show(s.key))),
+        h("div", { class: "muted small", text: show(s.kind) }), why),
       show(s.trade), show(s.first_seen), show(s.last_seen), outcomeCell, h("td", null, buttons),
     ];
   }
@@ -139,6 +141,7 @@ export async function render(ctx) {
     }
   }
 
+  ctx.root.append(gapsBlock(method));  // feed-day gaps from the ledger (radar-gaps.js)
   ctx.root.append(h("h2", { text: "Signals" }), form, flash, feed, h("h2", { text: "Trade trend by ISO week" }), trendBox);
   await Promise.all([loadSignals(), loadTrend()]);
 }

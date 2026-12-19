@@ -586,8 +586,12 @@ def test_approving_a_draft_only_records_the_decision(monkeypatch):
 
 def test_mcp_has_no_approve_or_send_tool():
     names = [t["name"] for t in mcp_server.tool_list()]
-    assert sorted(names) == ["describe_method", "example_input", "get_playbook", "history", "list_approvals",
-                             "list_methods", "run_method", "search_signals"]
+    assert sorted(names) == ["describe_method", "example_input", "feed_ledger", "get_playbook", "history",
+                             "list_approvals", "list_methods", "run_method", "scoreboard", "search_signals",
+                             "weekly_brief"]
+    # the brief, scoreboard and ledger tools only read
+    assert all(by["readOnlyHint"] for by in (t["annotations"] for t in mcp_server.tool_list()
+                                              if t["name"] in ("weekly_brief", "scoreboard", "feed_ledger")))
     assert not [n for n in names if re.search(r"approve|decide|reject|send|mail|message|outcome|contact|post|notify", n)]
     by = {t["name"]: t for t in mcp_server.tool_list()}
     assert by["list_approvals"]["annotations"]["readOnlyHint"] is True
