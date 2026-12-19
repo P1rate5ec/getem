@@ -1,0 +1,19 @@
+{
+  "lots": [
+    {
+      "lot": "L1",
+      "buy_price": 400,
+      "machines": 20,
+      "ram_gb_per_machine": 16,
+      "ram_type": "DDR4-16GB",
+      "modules_per_machine": 1,
+      "fixed_costs": 60
+    }
+  ],
+  "ram_prices": {
+    "DDR4-16GB": 28
+  },
+  "hours_per_machine": 0.4,
+  "hourly_value": 25.0,
+  "selling_fee_pct": 13.0
+}

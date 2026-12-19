@@ -1,0 +1,12 @@
+{
+  "reference_videos": [
+    {
+      "url": "https://example.com/v1",
+      "notes": "fast jump cuts, big captions, no music under talking",
+      "cut_rate_per_min": 28,
+      "caption_style": "bold yellow"
+    }
+  ],
+  "your_footage": "10-minute talking-head about 3D printing",
+  "editor": "Premiere Pro"
+}

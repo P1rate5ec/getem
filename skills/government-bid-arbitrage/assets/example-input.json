@@ -1,0 +1,28 @@
+{
+  "opportunities": [
+    {
+      "id": "W123",
+      "title": "Office chairs (40)",
+      "agency": "Example Agency",
+      "quantity": 40,
+      "due_date": "2027-01-15",
+      "set_aside": "Small business",
+      "description": "Ergonomic chairs, delivery within 30 days."
+    }
+  ],
+  "supplier_quotes": [
+    {
+      "opportunity_id": "W123",
+      "supplier": "Chair Wholesale Inc",
+      "unit_cost": 180,
+      "lead_time_days": 21,
+      "payment_terms": "prepay"
+    }
+  ],
+  "target_markup_pct": 15.0,
+  "registered_on_portal": false,
+  "jurisdiction": "CA",
+  "product_keywords": [
+    "janitorial supplies"
+  ]
+}

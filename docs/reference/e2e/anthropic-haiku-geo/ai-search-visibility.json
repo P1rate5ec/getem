@@ -1,0 +1,229 @@
+{
+  "schema_version": 2,
+  "tool": "ai-search-visibility",
+  "status": "ok",
+  "run": {
+    "version": "0.2.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "started_at": "2026-12-12T22:59:03+00:00",
+    "finished_at": "2026-12-12T22:59:52+00:00",
+    "seconds": 49.31,
+    "input_sha256": "7fd7c67e81da08810eef6fb598e80a2103c070c14d5e53ef01f624512db810ec",
+    "usage": {
+      "llm_calls": 4,
+      "cached_calls": 0,
+      "input_tokens": 3552,
+      "output_tokens": 5891,
+      "cost_usd_estimate": 0.03301
+    }
+  },
+  "input": {
+    "product": "ExampleForms (online form builder)",
+    "competitors": [
+      "Typeform",
+      "Google Forms"
+    ],
+    "buyer_questions": [
+      "What is the best free form builder?",
+      "Typeform alternatives"
+    ],
+    "ai_answers": [],
+    "honest_differentiators": [
+      "Unlimited free responses",
+      "EU data hosting"
+    ]
+  },
+  "errors": [],
+  "warnings": [],
+  "disclaimers": [
+    "Not legal, tax or financial advice. Verify facts before acting."
+  ],
+  "compliance": [
+    {
+      "id": "no-deception",
+      "status": "pass",
+      "message": "no deceptive tactics requested"
+    },
+    {
+      "id": "disclosed-participation",
+      "status": "pass",
+      "message": "Always disclose your affiliation when you mention your product in communities."
+    }
+  ],
+  "steps": [
+    {
+      "name": "answers",
+      "kind": "gather",
+      "status": "ok",
+      "note": "fetched by connector 'llm_probe'",
+      "source": "connector:llm_probe",
+      "flags": [],
+      "usage": {
+        "calls": 2,
+        "cached": false,
+        "input_tokens": 97,
+        "output_tokens": 1566,
+        "cost_usd": 0.00793,
+        "model": "claude-haiku-5-5",
+        "provider": "anthropic"
+      },
+      "seconds": 8.58,
+      "output": [
+        {
+          "question": "What is the best free form builder?",
+          "answer": "The best free form builder for most people is **Google Forms**. It's free with a Google account, has no limit on responses, and works well with Google Sheets for analyzing results. It's simple, though its design options are basic.\n\nOther good free options depending on your needs:\n\n- **Tally**: My top pick if you want good-looking forms. Its free plan includes unlimited forms and responses, and its builder is clean and easy to use, similar to a doc editor.\n- **Microsoft Forms**: A solid choice if you already use Microsoft 365 or Outlook. It's free with a Microsoft account and integrates with Excel.\n- **Jotform**: Best if you need advanced features like conditional logic, payment collection, or file uploads. The free plan is capped at around 100 submissions per month.\n- **Typeform**: Known for a polished, conversational one-question-at-a-time style. The free plan is limited, so it suits small surveys or testing.\n- **Zoho Forms**: A good free option for small businesses that already use other Zoho apps.\n\nFor most people, start with **Google Forms** for simplicity or **Tally** for nicer design. Free plan limits change often, so check current terms before committing.",
+          "model": "claude-haiku-5-5",
+          "sampled_at": "2026-12-12T22:59:07+00:00",
+          "source": "anthropic:claude-haiku-5-5",
+          "usage": {
+            "model": "claude-haiku-5-5",
+            "provider": "anthropic",
+            "input_tokens": 49,
+            "output_tokens": 666,
+            "cost_usd": 0.00338
+          }
+        },
+        {
+          "question": "Typeform alternatives",
+          "answer": "Here are some strong Typeform alternatives, grouped by what you might need:\n\n**Best free or low-cost options**\n- **Tally**: Very generous free plan with unlimited forms and responses. Clean, Notion-like editor and a good pick if you want to replace Typeform cheaply.\n- **Google Forms**: Free, simple, and integrates with Google Sheets. It looks plainer and lacks Typeform's conversational style, but it's fine for basic surveys and sign-ups.\n- **Microsoft Forms**: Free with Microsoft 365, works well with Excel and Teams.\n\n**Closest to Typeform's look and feel**\n- **Paperform**: Beautiful, highly customizable forms with payments, scheduling, and quizzes. Strong for branded client intake and order forms.\n- **Fillout**: Typeform-style one-question-at-a-time design, with good logic and integrations at a competitive price.\n\n**Most features and integrations**\n- **Jotform**: Hundreds of templates, payment processing, e-signatures, and a large app integration library. Good for businesses that need a lot of automation.\n- **Formstack**: Built for business workflows, with approvals, compliance features, and HIPAA-ready options.\n- **Zoho Forms**: Affordable and integrates well with the Zoho suite and other business tools.\n\n**Survey-focused**\n- **SurveyMonkey**: The go-to for market research and customer surveys, with robust analytics and panel options.\n- **Qualtrics**: Enterprise-grade research and experience management. Powerful but expensive, and overkill for most individuals.\n\n**Quick picks**\n- Cheapest good option: **Tally**\n- Prettiest forms: **Paperform**\n- Closest to Typeform: **Fillout** or **Tally**\n- Most powerful for business: **Jotform**\n- Best for surveys: **SurveyMonkey**\n\nPricing changes often, so check each vendor's current plans. If you tell me your main use (lead generation, quizzes, client intake, research sur",
+          "model": "claude-haiku-5-5",
+          "sampled_at": "2026-12-12T22:59:12+00:00",
+          "source": "anthropic:claude-haiku-5-5",
+          "usage": {
+            "model": "claude-haiku-5-5",
+            "provider": "anthropic",
+            "input_tokens": 48,
+            "output_tokens": 900,
+            "cost_usd": 0.00455
+          }
+        }
+      ]
+    },
+    {
+      "name": "visibility",
+      "kind": "analyze",
+      "status": "ok",
+      "note": "analyzer 'mention_rate'",
+      "source": "code",
+      "flags": [],
+      "usage": null,
+      "seconds": 0.0,
+      "output": {
+        "answers": 2,
+        "rows": [
+          {
+            "name": "Typeform",
+            "mentions": 2,
+            "share_pct": 100.0,
+            "is_you": false
+          },
+          {
+            "name": "Google Forms",
+            "mentions": 2,
+            "share_pct": 100.0,
+            "is_you": false
+          },
+          {
+            "name": "ExampleForms",
+            "mentions": 0,
+            "share_pct": 0.0,
+            "is_you": true
+          }
+        ],
+        "questions_missing_you": [
+          "What is the best free form builder?",
+          "Typeform alternatives"
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "name": "gap_analysis",
+      "kind": "llm",
+      "status": "ok",
+      "note": "",
+      "source": "anthropic:claude-haiku-5-5",
+      "flags": [],
+      "usage": {
+        "model": "claude-haiku-5-5",
+        "provider": "anthropic",
+        "input_tokens": 1894,
+        "output_tokens": 1671,
+        "cache_read_tokens": 835,
+        "finish_reason": "end_turn",
+        "latency_s": 8.73,
+        "cached": false,
+        "cost_usd": 0.01025
+      },
+      "seconds": 8.73,
+      "output": {
+        "questions_missing_you": [
+          {
+            "question": "What is the best free form builder?",
+            "who_is_named": [
+              "Google Forms",
+              "Tally",
+              "Microsoft Forms",
+              "Jotform",
+              "Typeform",
+              "Zoho Forms"
+            ],
+            "why_likely": "ExampleForms is not named in the captured answer. The answer ranks free tools by simplicity, design, and ecosystem fit, and ExampleForms does not appear in any of those groups. The captured data does not show whether ExampleForms has a free plan, so its absence may partly reflect missing public information about its pricing."
+          },
+          {
+            "question": "Typeform alternatives",
+            "who_is_named": [
+              "Tally",
+              "Google Forms",
+              "Microsoft Forms",
+              "Paperform",
+              "Fillout",
+              "Jotform",
+              "Formstack",
+              "Zoho Forms",
+              "SurveyMonkey",
+              "Qualtrics"
+            ],
+            "why_likely": "ExampleForms is not named in the captured answer, which lists ten alternatives across free, Typeform-style, feature-rich, and survey categories. The answer appears to be truncated at the end, so any later mention is unknown. Because the answer is a broad list, ExampleForms is missing from every category, which suggests a gap in public coverage that could be tested with more samples."
+          }
+        ],
+        "cited_sources_to_earn": [
+          {
+            "url_or_site": "unknown: no URLs or cited sources appear in the captured answers",
+            "how_to_earn_honestly": "Neither captured answer includes a link or named source, so the pages the model relies on cannot be identified from this data. Before pursuing any citation target, capture answers that include citations or source links, then record the URL and page type for each. Build honest, factual pages on the ExampleForms site, such as a transparent pricing and plan comparison and a Typeform or Google Forms alternatives page with accurate feature differences, and seek disclosed listings or reviews from independent sites that already cover the category."
+          }
+        ],
+        "technical_checks": [
+          "Confirm that the captured answers contain no citations or URLs, since none appear in the data provided, and re-run the queries with a setting that returns sources if one is available.",
+          "Treat the mention share as a sample of two answers from one model at one timestamp, not a stable measure; sample each buyer question several times across models and dates before drawing conclusions.",
+          "Verify every pricing and limit claim in the answers against each vendor's current public plans, including the Tally unlimited-plan claim, the Jotform cap of around 100 submissions per month, and the Typeform free-plan description, since the answers say plans change often.",
+          "Check whether the Typeform alternatives answer was complete, because the captured text ends mid-sentence and a later mention of ExampleForms could be missing.",
+          "Confirm ExampleForms' own public pricing and feature pages are crawlable and clearly state its free-plan status, since the model cannot describe what it cannot find, and the captured data contains no ExampleForms information.",
+          "Keep the buyer-question set consistent across runs and log the model name, date, and provider for each capture so changes in mention share can be traced to specific runs."
+        ]
+      }
+    },
+    {
+      "name": "content_plan",
+      "kind": "llm",
+      "status": "ok",
+      "note": "",
+      "source": "anthropic:claude-haiku-5-5",
+      "flags": [],
+      "usage": {
+        "model": "claude-haiku-5-5",
+        "provider": "anthropic",
+        "input_tokens": 1561,
+        "output_tokens": 2654,
+        "cache_read_tokens": 0,
+        "finish_reason": "end_turn",
+        "latency_s": 31.99,
+        "cached": false,
+        "cost_usd": 0.01483
+      },
+      "seconds": 31.99,
+      "output": "# ExampleForms: Honest Visibility Plan\n\n**Scope note:** The captured data includes no ExampleForms pricing, plan terms, hosting details, or competitor pages. Every ExampleForms claim below is marked **[needs source]** until it is checked against ExampleForms' own current public pages. Competitor claims are also unverified. The Tally unlimited-plan claim and the Jotform cap of about 100 submissions per month come from the captured answers and need checking against each vendor's live pricing.\n\n---\n\n## 1. Honest comparison pages\n\nBuild one page per competitor, plus a hub page. Each page should use the same criteria, so readers can compare them fairly.\n\n**Competitors to cover (from the buyer questions):** Google Forms, Tally, Microsoft Forms, Jotform, Typeform, Zoho Forms, and, if the team wants them, Paperform, Fillout, Formstack, SurveyMonkey, and Qualtrics.\n\n**Shared criteria for every page:**\n- Free plan: what is included, what is capped, and the cap's exact wording.\n- Response or submission limits on the free tier.\n- Paid plan entry price and billing period, with the date checked.\n- Data hosting location and whether it is stated publicly.\n- Export options, integrations, and conditional logic.\n- Who the tool suits best, and where the competitor is stronger.\n\n**Claims table (fill in before publishing):**\n\n| Claim | ExampleForms status | Source needed |\n|---|---|---|\n| Unlimited free responses | Captured as a differentiator; unverified | Yes: ExampleForms pricing page and plan terms, including any limits on forms, file uploads, or storage |\n| EU data hosting | Captured as a differentiator; unverified | Yes: hosting region, provider, and whether backups and sub-processors are also in the EU |\n| Free plan exists | Unknown | Yes: ExampleForms pricing page |\n| Competitor free-plan limits | Unverified | Yes: each vendor's current public pricing page, with capture date |\n\n**Rules for the pages:**\n- Name the strengths of each competitor. Say where ExampleForms is not the best fit.\n- Do not claim a competitor is worse on a point unless its public page supports that claim.\n- Show the capture date on every pricing claim, and review the pages on a fixed schedule.\n- Mark anything that is a judgement, such as \"easier to set up\", as opinion, and back it with a test a reader can repeat.\n\n---\n\n## 2. Docs and FAQ pages that answer buyer questions directly\n\nThese pages should answer the questions the model is being asked, using facts a reader can verify.\n\n**Priority pages:**\n\n- **\"What is the best free form builder?\"** Answer with a decision guide by need: simplicity, design control, Microsoft or Google ecosystem fit, and data residency. Say the best choice depends on the need. Include where ExampleForms fits and where it does not. *Needs source for every ExampleForms feature cited.*\n- **\"Typeform alternatives\"** Compare the main alternatives on the shared criteria above, with a short note on why someone might leave Typeform. Keep the tone neutral. *Needs source for Typeform's current free-plan terms.*\n- **Free plan details.** State exactly what the free plan includes and excludes, with the limits in plain numbers. *Needs source: ExampleForms' own plan terms.*\n- **Data hosting and GDPR.** State where data is hosted, which sub-processors are used, and where to find the data processing agreement. *Needs source: hosting details, sub-processor list, and DPA link.*\n- **Export and data ownership.** Explain how users export responses and delete data. *Needs source: product documentation.*\n\n**Format:** Short answers first, then detail. Each answer should link to the evidence it relies on, such as a pricing page or documentation section.\n\n---\n\n## 3. Taking part in communities as a disclosed representative\n\nParticipation is only acceptable when it is open about who the person works for.\n\n**Process:**\n1. **Find communities that allow vendor participation.** Read each community's rules on self-promotion before posting. Some ban vendor posts entirely.\n2. **Disclose in every post and reply.** Use a clear line such as \"I work on ExampleForms.\" Use the company account or a named employee account, never a personal account that hides the link.\n3. **Answer real questions with useful information.** Cover the tool's trade-offs, including competitors' strengths. Link to docs only when they directly answer the question.\n4. **Never ask for upvotes, stars, or positive reviews** in a way that breaks the platform's rules.\n5. **Reviews:** Only invite real customers to leave reviews on review platforms, following each platform's policy. Do not offer incentives unless the platform permits them and the offer is disclosed. Staff must not write reviews as customers.\n6. **Log every interaction** (community, date, post link, and disclosure used) so the team can audit its own activity.\n\n**Not permitted under this plan:** fake Reddit threads, accounts, upvotes, or reviews. Any of these would violate the honest-participation constraint and should not be started.\n\n---\n\n## Next steps\n\n1. Verify ExampleForms' free-plan terms, hosting details, and the two differentiators, and record the source URL and capture date for each.\n2. Check the Tally, Jotform, and Typeform claims against live vendor pricing.\n3. Re-run the buyer questions several times across models and dates, and log the model, date, and provider for each run, since the current sample of two answers is too small to show a trend.\n4. Build the hub page and the first comparison pages, starting with Google Forms, Tally, and Typeform."
+    }
+  ]
+}

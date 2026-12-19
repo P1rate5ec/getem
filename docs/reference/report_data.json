@@ -1,0 +1,794 @@
+[
+ {
+  "n": 1,
+  "date": "Dec 10, 2026",
+  "url": "https://www.instagram.com/reel/Dgx1wTLyu5n/",
+  "platform": "Instagram",
+  "title": "Use AI to win government seed funding (SBIR)",
+  "method": "Mine past SBIR awards to shape your application",
+  "summary": "Tell your AI your startup idea, have it read every project funded by America's Seed Fund (SBIR/STTR), pick the 30 most similar, drop the ones that later failed, find patterns, then draft the application and pitch. Calls approval 'kinda jailbreakable'.",
+  "research": "SBIR is real non-dilutive federal R&D funding. Base guidance is about US$150K for Phase I and US$1M for Phase II, with higher ceilings (about US$336K / US$2.24M as of Oct 2026); NSF says a company can get up to US$2M in total. NSF's Phase I success rate is roughly 14–20%, and it starts with a Project Pitch. Past awards are public on SBIR.gov, so studying them is a normal, recommended step.",
+  "analysis": "Studying funded awards is good advice. Calling it 'jailbreakable' is hype: reviewers score technical innovation, the team and commercial potential, and copying patterns does not replace a real R&D plan. He leaves out that SBIR is US-only (you need a US-owned, US-based small business). Bobby, as a Canadian, would want to look at IRAP or SR&ED instead.",
+  "verdict": "Useful with caveats",
+  "verdictWhy": "The research step is solid, but the pitch oversells the odds and skips who can apply.",
+  "read": 4,
+  "readWhy": "Clear steps and easy to follow, but the eligibility details are missing.",
+  "sources": [
+   {
+    "title": "SBIR Phase I, II and III, explained",
+    "site": "azcunadynamics.com",
+    "href": "https://www.azcunadynamics.com/blog/sbir-phases-explained"
+   },
+   {
+    "title": "NSF SBIR/STTR solicitation 26-510",
+    "site": "nsf.gov",
+    "href": "https://www.nsf.gov/funding/opportunities/small-business-innovation-research-small-business-technology/nsf26-510/solicitation"
+   },
+   {
+    "title": "NSF SBIR success rates",
+    "site": "getcada.com",
+    "href": "https://getcada.com/insights/nsf-sbir-success-rates"
+   }
+  ]
+ },
+ {
+  "n": 2,
+  "date": "Dec 9, 2026",
+  "url": "https://www.instagram.com/reel/Dgu-zHBt9XJ/",
+  "platform": "Instagram",
+  "title": "Track CEOs' private jets to spot mergers",
+  "method": "Corporate jet tracking plus prediction markets as a trading signal",
+  "summary": "Pull public flight data for companies' jets, flag odd trips to a possible target's home town, and act on it. He admits one person got 5 hits and 271 false alarms, then suggests using jets only to confirm deals that prediction markets already suspect.",
+  "research": "Jet tracking for M&A signals is real and has been studied. A 2018 IEEE EuroS&P paper showed public aircraft data can reveal confidential corporate travel, and research firms sell jet-tracking data to investors. The false-alarm problem he mentions is the main weakness. I could not find the exact 5-hits/271-false-alarms source.",
+  "analysis": "He is honest about the false positives, which is good. But 'trade on it' skips the hard parts: such signals are already bought and priced in by funds, owners can block or hide their tail numbers, and trading on non-public information from insiders is a different (illegal) thing from public flight data. It suits hobby research, not retail trading.",
+  "verdict": "Overhyped",
+  "verdictWhy": "A real idea with a weak edge for individuals.",
+  "read": 3,
+  "readWhy": "The mid-video pivot ('wait, that doesn't work') is honest but makes the method harder to follow.",
+  "sources": [
+   {
+    "title": "Inferring confidential mergers from air traffic (EuroS&P 2018)",
+    "site": "computer.org",
+    "href": "https://www.computer.org/csdl/proceedings-article/eurosp/2018/422801a107/12OmNwkR5y1"
+   },
+   {
+    "title": "Using corporate jet tracking to identify M&A activity",
+    "site": "neudata.co",
+    "href": "https://www.neudata.co/intelligence/using-corporate-jet-activity-to-identify-patterson-buyers"
+   }
+  ]
+ },
+ {
+  "n": 3,
+  "date": "Dec 8, 2026",
+  "url": "https://www.instagram.com/reel/DgsWG3etnul/",
+  "platform": "Instagram",
+  "title": "Sell boring products to the government via SAM.gov",
+  "method": "Government bid arbitrage (find bids, get supplier quotes, mark up)",
+  "summary": "Have AI scrape SAM.gov daily for bids on plain products (toilet paper, ramen), ask manufacturers for prices and net-60 terms, add a margin, bid, and let AI handle invoicing.",
+  "research": "SAM.gov is where federal opportunities are posted, and resellers do win contracts. But government-contracting educators warn that the pure 'middleman' model often fails: agencies expect real capability, past performance and responsibility, and some rules limit how much work you pass through. Only a tiny share of small businesses sell to the federal government at all, and the DoD has floated capping reseller fees.",
+  "analysis": "He admits he 'kind of plagiarized' the idea and that the real work is the 'bullshit like invoicing'. That 'bullshit' is the business: registration, compliance, delivery risk, slow payment and thin margins. Net-60 from a new supplier is unlikely. Not available to most non-US firms.",
+  "verdict": "Overhyped",
+  "verdictWhy": "A real channel, but much harder than it sounds.",
+  "read": 4,
+  "readWhy": "Simple story, though the risky parts are glossed over.",
+  "sources": [
+   {
+    "title": "The 'middleman' myth in government contracting",
+    "site": "blogs.usfcr.com",
+    "href": "https://blogs.usfcr.com/middleman-myth-government-contracting"
+   },
+   {
+    "title": "The first rule of SAM.gov",
+    "site": "govclose.com",
+    "href": "https://www.govclose.com/post/samgov-rules"
+   },
+   {
+    "title": "DoD plans to cap most reseller fees",
+    "site": "federalnewsnetwork.com",
+    "href": "https://federalnewsnetwork.com/acquisition-policy/2025/12/draft-memo-details-dod-plans-to-cap-most-reseller-fees/"
+   }
+  ]
+ },
+ {
+  "n": 4,
+  "date": "Dec 7, 2026",
+  "url": "https://www.instagram.com/reel/Dgp1oI7NOXd/",
+  "platform": "Instagram",
+  "title": "The 'foreclosure method': replace dying apps",
+  "method": "Find dying products, mine their communities, build the replacement with an easy switch-over",
+  "summary": "Spot apps that are dying, have AI read their subreddits to learn why users leave and which features nobody else has, build a replacement with a smooth import, and promote it where those users gather. Example: Monarch after Mint shut down.",
+  "research": "The Monarch example holds up: Mint shut down in early 2024, Monarch put out a Mint data exporter and became the go-to alternative on Reddit, later passing about US$100M in yearly revenue (per Sacra). Building switching tools for a rival's users is a well-known growth play.",
+  "analysis": "This is one of his strongest videos. What it leaves out: the timing is hard to predict, big rivals also chase those users (Monarch had years of product work before Mint died), and promoting in another app's subreddit can break that community's rules. The Vanilla Ice real-estate link is colour, not evidence.",
+  "verdict": "Solid",
+  "verdictWhy": "Backed by a well-documented case.",
+  "read": 4,
+  "readWhy": "A clear example makes it easy to apply.",
+  "sources": [
+   {
+    "title": "Monarch at $100M ARR",
+    "site": "sacra.com",
+    "href": "https://sacra.com/research/monarch-money-at-100m-arr/"
+   },
+   {
+    "title": "Monarch on importing Mint data",
+    "site": "x.com",
+    "href": "https://x.com/monarch_money/status/1720151743131238758"
+   }
+  ]
+ },
+ {
+  "n": 5,
+  "date": "Dec 4, 2026",
+  "url": "https://www.instagram.com/reel/DgiG9xXtVQy/",
+  "platform": "Instagram",
+  "title": "Learn a company's internal lingo before you reach out",
+  "method": "Map a target team's vocabulary from public material, then write a tailored pitch",
+  "summary": "Inspired by Kevin Mitnick: download public repos, guides and training videos, have AI map the words teams use for products and teams, talk to junior staff (honestly, he stresses) and make a slightly wrong guess so they correct you, then email the decision maker using their language.",
+  "research": "Mitnick's social engineering relied on pretexting: using insider vocabulary to seem legitimate. IBM defines pretexting as a made-up story used to manipulate people. Angus changes it to honest research, which is just good account research for sales or job hunting.",
+  "analysis": "The research part (read public docs, mirror the customer's language) is standard, effective sales practice. The 'wrong on purpose' trick to get people to correct you is mildly manipulative, and leaning on Mitnick invites misuse. Bothering junior staff for intel can hurt your reputation.",
+  "verdict": "Useful with caveats",
+  "verdictWhy": "Good research habit, framed in an ethically shaky way.",
+  "read": 3,
+  "readWhy": "Lots of steps packed into one minute.",
+  "sources": [
+   {
+    "title": "Social engineering from Kevin Mitnick",
+    "site": "henrikwarne.com",
+    "href": "https://henrikwarne.com/2015/12/27/social-engineering-from-kevin-mitnick/"
+   },
+   {
+    "title": "What is pretexting?",
+    "site": "ibm.com",
+    "href": "https://www.ibm.com/think/topics/pretexting"
+   }
+  ]
+ },
+ {
+  "n": 6,
+  "date": "Dec 2, 2026",
+  "url": "https://www.instagram.com/reel/Dgc5GE1RmSs/",
+  "platform": "Instagram",
+  "title": "Get ChatGPT to recommend your product",
+  "method": "AI-search visibility: fake Reddit threads (then dropped) in favour of honest comparison pages and a real community",
+  "summary": "First he describes AI-generated fake Reddit accounts arguing about your product. Then he says it is 'getting patched' and recommends honest 'free/cheap alternatives to X' pages and a real subreddit answering real questions, citing Tally.",
+  "research": "Research reported by 404 Media shows a short Reddit snippet can sway AI search answers, so the threat is real. Fake accounts break Reddit's rules on manipulated content, and the US FTC's 2024 rule bans fake reviews and sock-puppet testimonials, with fines per violation. Tally's co-founder says about 43% of new users who answered a survey came via AI assistants, credited to honest comparison pages, Reddit answers and reviews. That figure is self-reported.",
+  "analysis": "The honest half is good advice. Spending half the video on a fraud tactic, even as a joke, is a problem: viewers can copy it. The Tally number is real but comes from a signup survey.",
+  "verdict": "Useful with caveats",
+  "verdictWhy": "Ends on solid advice after describing a banned tactic.",
+  "read": 3,
+  "readWhy": "The bait-and-switch structure can confuse viewers about what to actually do.",
+  "sources": [
+   {
+    "title": "It is trivially easy to use Reddit to manipulate AI search",
+    "site": "404media.co",
+    "href": "https://www.404media.co/it-is-trivially-easy-to-use-reddit-to-manipulate-ai-search-research-suggests/"
+   },
+   {
+    "title": "Reddit: manipulated content and misleading behaviour",
+    "site": "reddithelp.com",
+    "href": "https://support.reddithelp.com/hc/en-us/articles/41180423371156-Manipulated-Content-and-Misleading-Behavior"
+   },
+   {
+    "title": "FTC rules on sock puppets and paid posts",
+    "site": "yclcpa.com",
+    "href": "https://yclcpa.com/en/insights/ftc-fake-review-rule-reddit-astroturfing-undisclosed-paid-posts"
+   },
+   {
+    "title": "Tally founder: 43% of new users find us through AI search",
+    "site": "reddit.com",
+    "href": "https://reddit.com/r/SaaS/comments/1y54kft/43_of_our_new_users_find_us_through_ai_search/"
+   }
+  ]
+ },
+ {
+  "n": 7,
+  "date": "Dec 1, 2026",
+  "url": "https://www.instagram.com/reel/DgaSRQdxhQQ/",
+  "platform": "Instagram",
+  "title": "AI clipping that 'steals taste'",
+  "method": "Find outlier clips, trace them to the source stream, turn the editing patterns into reusable AI skills",
+  "summary": "Save viral gaming clips, rank them by views compared with the account's usual numbers, have AI find the original stream moment and work out how the clipper edited it, save that as 'skills', then clip GTA 6 streams automatically, test on TikTok and repost the winners to Instagram.",
+  "research": "Paid clipping is a real market. Trackers put the median payout around US$1.50 per 1,000 views in December 2026, with caps and payout floors. AI clipping tools exist, and the outlier method (views compared with the account's normal) is a common analysis.",
+  "analysis": "The outlier analysis is smart. But matching clips back to hours of stream footage is hard to automate, rights to the footage belong to the streamer or publisher (paid campaigns grant them, random clipping does not), and at about US$1.50 per 1,000 views the money only adds up at large volume.",
+  "verdict": "Overhyped",
+  "verdictWhy": "A good analysis idea inside an ambitious pipeline.",
+  "read": 3,
+  "readWhy": "A long chain of steps with little detail on any one.",
+  "sources": [
+   {
+    "title": "Paid clipping rate index (Dec 2026)",
+    "site": "streamclipping.ai",
+    "href": "https://streamclipping.ai/clipping-rates"
+   },
+   {
+    "title": "Whop clipping rates: 708 campaigns",
+    "site": "clipdocker.com",
+    "href": "https://clipdocker.com/blog/whop-clipping-rates-2026"
+   }
+  ]
+ },
+ {
+  "n": 8,
+  "date": "Nov 30, 2026",
+  "url": "https://www.instagram.com/reel/DgXplbuRZBs/",
+  "platform": "Instagram",
+  "title": "An agent that builds websites for local businesses",
+  "method": "Autonomous agent finds local HVAC firms, builds them a website, mails a postcard",
+  "summary": "He cites someone whose agent finds local HVAC companies, builds them websites and mails postcards, reportedly making US$8,000 a month. Other agents scrape planning applications to find businesses about to open and sell them services. His caption admits most 'autonomous money' claims are really people making money using AI.",
+  "research": "I could not find a verifiable source for the US$8,000/month claim. 'Build the site first, then pitch it' is a long-running web-design sales tactic, and planning applications are public records in many places.",
+  "analysis": "Low on detail. The money claim is unverified, and cold-pitching pre-built sites has low conversion. A postcard sidesteps email anti-spam rules (in Canada, CASL covers electronic messages), which is a quiet plus.",
+  "verdict": "Overhyped",
+  "verdictWhy": "Unverified income claim and a thin method.",
+  "read": 2,
+  "readWhy": "The audio jumps around and the method is barely explained.",
+  "sources": [
+   {
+    "title": "CASL: getting consent to send email",
+    "site": "ised-isde.canada.ca",
+    "href": "https://ised-isde.canada.ca/site/canada-anti-spam-legislation/en/getting-consent-send-email"
+   }
+  ]
+ },
+ {
+  "n": 9,
+  "date": "Nov 26, 2026",
+  "url": "https://www.instagram.com/reel/DgOWwm7tQFn/",
+  "platform": "Instagram",
+  "title": "Copy an interior designer's taste with ElevenCreative (paid ad)",
+  "method": "Save 10 rooms you like, give AI your dimensions, get layouts, a video walkthrough and a shopping list",
+  "summary": "A sponsored post for ElevenLabs' ElevenCreative. Save rooms you like, give the tool a photo and your dimensions, get layout mock-ups and a walkthrough video, then have an agent find real furniture that fits. Promotes the US$200K 'Year of More' contest and a plan discount.",
+  "research": "The contest was real (US$200K in prizes, entries closed Nov 30, winners announced Dec 10), so that part is now out of date. The caption notes that video generation needs a paid plan.",
+  "analysis": "Using a mood board plus real measurements is a sensible way to use AI for room planning. AI mock-ups can get scale and fit wrong, so measure before you buy. It is an ad, so treat the praise as marketing.",
+  "verdict": "Useful with caveats",
+  "verdictWhy": "A handy workflow, but it's a sponsored post and the offer has ended.",
+  "read": 3,
+  "readWhy": "Clear, but half the video is the ad.",
+  "sources": [
+   {
+    "title": "The Year of More: $200,000 for what you create next",
+    "site": "elevenlabs.io",
+    "href": "https://elevenlabs.io/blog/the-year-of-more"
+   },
+   {
+    "title": "Year of More winners",
+    "site": "join.elevenlabs.io",
+    "href": "https://join.elevenlabs.io/year-of-more/winners"
+   }
+  ]
+ },
+ {
+  "n": 10,
+  "date": "Nov 26, 2026",
+  "url": "https://www.instagram.com/reel/DgOAzhSy8pO/",
+  "platform": "Instagram",
+  "title": "Have a robot call competitors to learn their prices",
+  "method": "AI voice calls posing as a customer to map competitor prices, then price in tiers",
+  "summary": "List everyone who sells what you sell, have an AI call them pretending to be a customer and ask their prices, chart the results, avoid the middle and set premium, mid and automated/cheap tiers.",
+  "research": "Competitor price research and tiered pricing are normal. But in Feb 2024 the US FCC ruled that AI-generated voices count as 'artificial' voices under the TCPA, and disclosure rules for AI callers keep spreading. Posing as a customer adds deception. Mystery shopping by a real person is a known, legitimate practice.",
+  "analysis": "The goal is fine. The method of automated, deceptive AI calls at scale carries legal and reputation risk and wastes competitors' staff time. A human mystery shopper, public price lists, or quote forms are safer. The 'avoid the middle' rule is a heuristic, not a law.",
+  "verdict": "Risky",
+  "verdictWhy": "A sensible goal reached by a legally grey method.",
+  "read": 3,
+  "readWhy": "Easy to follow, but the pricing logic is rushed.",
+  "sources": [
+   {
+    "title": "Are AI robocalls legal? FCC rules explained",
+    "site": "stablediffusionfrivolous.com",
+    "href": "https://stablediffusionfrivolous.com/work/ai-robocalls-law/"
+   },
+   {
+    "title": "AI voice agent disclosure laws of 2026",
+    "site": "justcall.io",
+    "href": "https://justcall.io/blog/ai-voice-agent-disclosure-laws.html"
+   }
+  ]
+ },
+ {
+  "n": 11,
+  "date": "Nov 25, 2026",
+  "url": "https://www.instagram.com/reel/DgK-cRWxtAx/",
+  "platform": "Instagram",
+  "title": "Flip police-auction goods using Marketplace demand data",
+  "method": "Start from what sells (Facebook Marketplace), then buy matching items at police auctions",
+  "summary": "Have AI track what sells on Facebook Marketplace and how fast, watch police auctions such as PropertyRoom.com, buy items that match demand and resell them. Bonus idea: mystery boxes for office gift exchanges. The caption suggests rotating residential IPs and even burner Facebook accounts for scraping.",
+  "research": "PropertyRoom does sell police-seized and unclaimed goods, with US$1 starts, shipping-based sales and a 16.5% buyer's premium. Scraping while logged out has fared better in court (Meta lost a 2024 case against Bright Data), but burner accounts break Meta's terms.",
+  "analysis": "'Demand first, then supply' is good resale practice. Margins shrink fast after the buyer's premium, shipping and platform fees, and condition is uncertain. Skip the burner-account advice.",
+  "verdict": "Useful with caveats",
+  "verdictWhy": "A sound idea, but watch the fees and the scraping tactics.",
+  "read": 4,
+  "readWhy": "Logical order and concrete sites.",
+  "sources": [
+   {
+    "title": "PropertyRoom FAQ: fees and how it works",
+    "site": "bidprowl.com",
+    "href": "https://bidprowl.com/guides/propertyroom-faq"
+   },
+   {
+    "title": "PropertyRoom vs GovDeals",
+    "site": "govauctions.app",
+    "href": "https://govauctions.app/compare/propertyroom-vs-govdeals"
+   },
+   {
+    "title": "Is scraping Facebook legal?",
+    "site": "facebookscraperapi.com",
+    "href": "https://facebookscraperapi.com/blog/is-scraping-facebook-legal"
+   }
+  ]
+ },
+ {
+  "n": 12,
+  "date": "Nov 24, 2026",
+  "url": "https://www.instagram.com/reel/DgIfQu2NhQL/",
+  "platform": "Instagram",
+  "title": "Find dirty driveways from space",
+  "method": "Compare old and new aerial photos, then mail before/after postcards",
+  "summary": "Pull aerial photos of a few neighbourhoods (recent and about two years old), have AI score driveways that got darker, look up owners' mailing addresses, and mail a photo of their driveway next to an AI-cleaned version.",
+  "research": "Direct mail works for pressure washers. PostcardMania case studies report jobs from mail campaigns, such as 8,000 cards leading to 10 responses and about US$80K. But Google Earth imagery is on average 1–3 years old with no fixed update schedule, so 'recent' may not be recent. Up-to-date imagery (for example Nearmap) costs money.",
+  "analysis": "It's creative. The weak points are stale imagery, shadows and cars hiding driveways, and a creepiness factor (a photo of someone's home from above). A plain neighbourhood mail-drop with before/after photos of your own jobs may convert just as well.",
+  "verdict": "Useful with caveats",
+  "verdictWhy": "Works in principle, but the image data is the weak link.",
+  "read": 4,
+  "readWhy": "Vivid and easy to picture.",
+  "sources": [
+   {
+    "title": "Google Earth imagery updates and historical imagery",
+    "site": "support.google.com",
+    "href": "https://support.google.com/earth/community-guide/259934888/google-earth-imagery-updates-and-historical-imagery?hl=en"
+   },
+   {
+    "title": "Pressure washing direct mail case study",
+    "site": "postcardmania.com",
+    "href": "https://www.postcardmania.com/case-studies/pressure-washing/greer-south-carolina/"
+   }
+  ]
+ },
+ {
+  "n": 13,
+  "date": "Nov 18, 2026",
+  "url": "https://www.tiktok.com/@angusthenontechnical/video/7709615951456587039",
+  "platform": "TikTok mirror",
+  "title": "The 'Mad Men method' for ads",
+  "method": "Mine true-but-unbelievable facts from transcripts and reviews, then write ads around them",
+  "summary": "Gather sales-call transcripts, your reviews, competitors' reviews and ad libraries, Reddit threads and product info. Have AI pull out every fact, score the ones that are true but sound unbelievable, and write 50 ads and hooks. Cites the Rolls-Royce 'electric clock' ad. Test winners as trial reels.",
+  "research": "The Rolls-Royce headline came from a line in a technical review. The ad itself credits The Motor's technical editor, which supports his 'find the craziest true sentence' point. Writing ads from customer language and specific facts is classic direct-response advice.",
+  "analysis": "A strong, low-risk method. Claims must be true and provable (advertising law). He rightly says creativity still matters.",
+  "verdict": "Solid",
+  "verdictWhy": "Matches long-standing copywriting practice.",
+  "read": 4,
+  "readWhy": "Clear inputs and a clear output.",
+  "sources": [
+   {
+    "title": "David Ogilvy's Rolls-Royce ad: why it worked",
+    "site": "gameofconversions.com",
+    "href": "https://gameofconversions.com/the-untold-secrets-of-david-ogilvys-rolls-royce-sales-letter/"
+   },
+   {
+    "title": "The line came from The Motor's review",
+    "site": "x.com",
+    "href": "https://x.com/beastoftraal/status/1831909853343662265"
+   }
+  ]
+ },
+ {
+  "n": 14,
+  "date": "Nov 16, 2026",
+  "url": "https://www.tiktok.com/@angusthenontechnical/video/7708877567457119502",
+  "platform": "TikTok mirror",
+  "title": "Borrow another platform's users (the Airbnb–Craigslist play)",
+  "method": "Find where your customers already gather, build a tool that gets them what they want there",
+  "summary": "Find the sites your customers already use (Craigslist for Airbnb; maybe Angi or LinkedIn for you), work out why they're there, build something that delivers that outcome (Airbnb's one-click Craigslist cross-post), then DM them.",
+  "research": "Airbnb's Craigslist integration is well documented: hosts could cross-post listings to Craigslist, which linked back to Airbnb. Craigslist never officially supported it, which is why it's often called a 'hack'.",
+  "analysis": "A sound growth principle. Today's platforms police this harder (APIs, terms of service), and mass DMs can be flagged as spam. The best version gives real value on the platform.",
+  "verdict": "Solid",
+  "verdictWhy": "Based on a real, studied case.",
+  "read": 4,
+  "readWhy": "Good examples for different businesses.",
+  "sources": [
+   {
+    "title": "Airbnb's one engineer and how he hacked growth",
+    "site": "techinasia.com",
+    "href": "https://www.techinasia.com/airbnb-engineer-year-existence-hacked-growth"
+   },
+   {
+    "title": "How Airbnb hacked Craigslist",
+    "site": "secondorderlabs.com",
+    "href": "https://secondorderlabs.com/articles/product-thinking/how-airbnb-hacked-craigslist-to-fuel-its-growth"
+   }
+  ]
+ },
+ {
+  "n": 15,
+  "date": "Nov 16, 2026",
+  "url": "https://www.instagram.com/reel/Df0MDQqNppd/",
+  "platform": "Instagram",
+  "title": "Partner your way into another company's customer list",
+  "method": "Partner ecosystem targeting (integrations, certified partners, technographic data)",
+  "summary": "Look at the software or services your CRM contacts already pay for, become a partner or integration, find those companies' other customers (technographic data, case studies, reviews) and reach out with 'we partner with the tool you already use'. Example: NVIDIA embedding engineers in game studios.",
+  "research": "NVIDIA's 'The Way It's Meant to Be Played' developer relations programme did send engineers to help studios optimise games, and it was more than marketing. Integration and partner marketing plus technographic targeting are standard B2B tactics.",
+  "analysis": "Solid and practical. It takes real effort to become a credible partner. The aside about Jensen Huang's personal life is unsupported and adds nothing.",
+  "verdict": "Solid",
+  "verdictWhy": "Proven B2B playbook.",
+  "read": 4,
+  "readWhy": "Clear steps for software and service firms.",
+  "sources": [
+   {
+    "title": "Interview: TWIMTBP and developer relations",
+    "site": "bit-tech.net",
+    "href": "https://www.bit-tech.net/reviews/roy_taylor_interview_twimtbp_dx10/2/"
+   },
+   {
+    "title": "NVIDIA's developer relations gurus",
+    "site": "bit-tech.net",
+    "href": "https://bit-tech.net/reviews/gaming/interview_nvidia_dev/1/"
+   }
+  ]
+ },
+ {
+  "n": 16,
+  "date": "Nov 13, 2026",
+  "url": "https://www.instagram.com/reel/Dfr-53Pt5Bm/",
+  "platform": "Instagram",
+  "title": "Give your AI video editor a 'taste book'",
+  "method": "Break down reference videos into a style guide, have AI edit in Premiere using it",
+  "summary": "Feed AI videos you like so it records every cut, B-roll and zoom in a 'taste book', then have it edit in Premiere Pro in that style. Optionally use a small model to keep, cut or move each line. Render many versions.",
+  "research": "By late 2026 Premiere has an agentic AI Assistant, and editors connect Claude and other assistants through plugins and MCP connectors. Reviews say AI is good at rough cuts and transcript edits but still weak on judgement.",
+  "analysis": "Using reference edits as a style guide is a good idea and matches how human editors learn. He's candid that AI can't replace taste. The setup is more technical than he suggests.",
+  "verdict": "Useful with caveats",
+  "verdictWhy": "Realistic, but the setup is harder than it looks.",
+  "read": 3,
+  "readWhy": "The idea is clear, the 'how' is vague.",
+  "sources": [
+   {
+    "title": "Premiere AI Assistant FAQ",
+    "site": "helpx.adobe.com",
+    "href": "https://helpx.adobe.com/premiere/desktop/premiere-ai-assistant/assistant-faq.html"
+   },
+   {
+    "title": "Agentic video editing in 2026: what AI can do",
+    "site": "grain.photo",
+    "href": "https://grain.photo/blog/agentic-video-editing"
+   }
+  ]
+ },
+ {
+  "n": 17,
+  "date": "Nov 12, 2026",
+  "url": "https://www.instagram.com/reel/DfpeHL1NMHT/",
+  "platform": "Instagram",
+  "title": "Turn your saved videos into a mastery-learning course",
+  "method": "Mastery learning: cluster saved content into 2–3 skills, fill gaps, build NotebookLM quizzes, don't move on until you pass",
+  "summary": "Have AI save, transcribe and group your saved social videos into skills, map the gaps, find more videos to fill them, build a curriculum, make a NotebookLM notebook for each module with quizzes, and only move on once you pass. Cites Alpha School (about US$40K a year).",
+  "research": "Mastery learning has real research behind it, but Bloom's famous '2 sigma' effect is overstated: Education Next found only one of 65 tutoring studies hit it. Alpha School's headline growth claims have been challenged. NotebookLM does make quizzes and flashcards.",
+  "analysis": "A useful self-study system, and his 'it's about discipline' point is right. Social clips are a shallow source, so add books or courses. Quizzes generated from your own sources still need checking.",
+  "verdict": "Useful with caveats",
+  "verdictWhy": "A sound learning principle with an overhyped example.",
+  "read": 4,
+  "readWhy": "Well structured and easy to start.",
+  "sources": [
+   {
+    "title": "Two-sigma tutoring: science fiction vs fact",
+    "site": "educationnext.org",
+    "href": "https://www.educationnext.org/two-sigma-tutoring-separating-science-fiction-from-science-fact/"
+   },
+   {
+    "title": "Why parents love a school with bogus numbers",
+    "site": "theargumentmag.com",
+    "href": "https://www.theargumentmag.com/p/why-parents-love-a-school-with-bogus"
+   },
+   {
+    "title": "NotebookLM flashcards and quizzes",
+    "site": "blog.google",
+    "href": "https://blog.google/technology/google-labs/notebooklm-app-quizzes-flashcards/"
+   }
+  ]
+ },
+ {
+  "n": 18,
+  "date": "Nov 11, 2026",
+  "url": "https://www.instagram.com/reel/DfnFn2tNspz/",
+  "platform": "Instagram",
+  "title": "Format arbitrage: predict the next content trend",
+  "method": "Track outlier videos on small accounts, label formats, chart demand (median views) against supply (posts per week)",
+  "summary": "Khaby Lame blew up by reacting to an oversupply of silly life-hack videos. Have AI watch small accounts, find videos that beat follower counts, label the format, count who else makes it, and pick formats with high views and low supply.",
+  "research": "Khaby Lame did rise by silently mocking overly complicated life-hack videos. 'Outlier' analysis (views compared with followers or the account's average) is standard creator research.",
+  "analysis": "A smart, practical framework. Views are noisy, formats are hard to label consistently, and the gap closes fast once others notice. Still one of his most actionable ideas.",
+  "verdict": "Solid",
+  "verdictWhy": "Clear logic that matches common creator practice.",
+  "read": 4,
+  "readWhy": "The supply-and-demand framing is easy to grasp.",
+  "sources": [
+   {
+    "title": "Khaby Lame",
+    "site": "wikipedia.org",
+    "href": "https://en.wikipedia.org/wiki/Khaby_Lame"
+   }
+  ]
+ },
+ {
+  "n": 19,
+  "date": "Nov 10, 2026",
+  "url": "https://www.tiktok.com/@angusthenontechnical/video/7706741023724113165",
+  "platform": "TikTok mirror",
+  "title": "Gamified loyalty: the Prime 'treasure map'",
+  "method": "Codes on receipts unlock pieces of a map; nudge buyers when they're one piece away",
+  "summary": "Copy Prime's treasure map: give every buyer a code that unlocks a piece of a 12-piece map on a page you build, email people at 11/12 to push one more purchase, and reward a full map. Ends with a joke about faking a viral video.",
+  "research": "Prime's 'Hunt for Hydration' (2024) did use 12 map pieces from 12 bottles with a US$1M prize, run as a sweepstakes. Prime has also faced lawsuits over other issues.",
+  "analysis": "Collect-to-win mechanics work, but a cash-prize game tied to purchases is regulated: sweepstakes and contest rules usually need a no-purchase-necessary entry (and in Canada a skill-testing question). A small free gift is simpler. Ignore the 'leak a fake video' joke.",
+  "verdict": "Useful with caveats",
+  "verdictWhy": "Real mechanic, legal fine print missing.",
+  "read": 3,
+  "readWhy": "Clear core idea, muddied by the joke ending.",
+  "sources": [
+   {
+    "title": "How to enter Prime's $1M treasure hunt",
+    "site": "dexerto.com",
+    "href": "https://www.dexerto.com/entertainment/how-to-enter-prime-hydrations-1-million-treasure-hunt-2771368/"
+   },
+   {
+    "title": "Prime Hunt for Hydration sweepstakes",
+    "site": "probabilityworks.com",
+    "href": "https://www.probabilityworks.com/campaigns/prime-hunt-for-hydration"
+   }
+  ]
+ },
+ {
+  "n": 20,
+  "date": "Nov 10, 2026",
+  "url": "https://www.instagram.com/reel/Dfkz3wutjKw/",
+  "platform": "Instagram",
+  "title": "An AI 'RAM dealer'",
+  "method": "Scrape bulk sales of old office PCs, compare RAM resale prices, buy, strip and resell",
+  "summary": "Have AI watch sites selling old office computers in bulk, check what the RAM sells for on eBay, do the maths, alert you to deals, then pull the RAM and let AI list it.",
+  "research": "Memory prices really did surge in 2026: trackers show a used 32GB DDR4 kit around US$183 (+40% year over year) and DDR5 up even more. So the arbitrage window is real, for now.",
+  "analysis": "Plausible, but the labour (pulling, testing, listing, shipping), leftover machines with no RAM, safe disposal and data wiping eat the margin. The window closes when prices fall.",
+  "verdict": "Useful with caveats",
+  "verdictWhy": "Real price signal, thin margins after work.",
+  "read": 4,
+  "readWhy": "Short and concrete.",
+  "sources": [
+   {
+    "title": "RAM price tracker: used DDR4 and DDR5",
+    "site": "pcprice.watch",
+    "href": "https://www.pcprice.watch/ram-prices"
+   },
+   {
+    "title": "RAM prices right now",
+    "site": "sheley.org",
+    "href": "https://sheley.org/ram-prices/"
+   }
+  ]
+ },
+ {
+  "n": 21,
+  "date": "Nov 9, 2026",
+  "url": "https://www.instagram.com/reel/DfiJn_TtBlq/",
+  "platform": "Instagram",
+  "title": "A closed Starbucks is a lead list",
+  "method": "Spot closed businesses on Google Maps, pitch nearby competitors geofenced ads",
+  "summary": "Scrape Google Maps for businesses that suddenly show as closed, find nearby competitors (indie cafés near a dead Starbucks), and sell them geofenced ads aimed at phones that visited the closed shop.",
+  "research": "Starbucks closed about 250 stores in the US and Canada in fall 2026 (Business Insider has a map), so the trigger exists. Geofencing is a real ad product, but location-data targeting faces growing privacy rules and platform limits.",
+  "analysis": "A clever trigger-based sales idea. 'Every phone that was inside last month' depends on data brokers and may be limited or restricted. Scraping Google Maps breaks its terms; the official Places API is safer.",
+  "verdict": "Useful with caveats",
+  "verdictWhy": "Good timing idea, but the data source is fragile.",
+  "read": 4,
+  "readWhy": "A tight, memorable example.",
+  "sources": [
+   {
+    "title": "Map of Starbucks closures in the US and Canada",
+    "site": "businessinsider.com",
+    "href": "https://www.businessinsider.com/starbucks-store-closures-map-locations-us-canada-2026-9"
+   },
+   {
+    "title": "Starbucks store closures 2026",
+    "site": "storeclosurewatch.com",
+    "href": "https://storeclosurewatch.com/closures/retailer/starbucks/"
+   }
+  ]
+ },
+ {
+  "n": 22,
+  "date": "Nov 4, 2026",
+  "url": "https://www.instagram.com/reel/DfUtveRxClI/",
+  "platform": "Instagram",
+  "title": "Build a 'Palantir-lite' decision engine",
+  "method": "Log past decisions (e.g. quotes) with context and outcomes, then use them to guide the next one",
+  "summary": "Pull one type of decision, such as pricing quotes, with what you knew at the time and what happened (signed, paid, ghosted). Ask which prices won, which discounts never mattered, and feed new quotes through it so it improves.",
+  "research": "Palantir describes its Ontology as representing an organisation's decisions, not just its data, with objects, links and actions. Angus calls his version 'extremely simplified', which is fair.",
+  "analysis": "Good advice for any service business, and close to basic win/loss analysis. You need enough past quotes to see patterns, and survivorship bias is a risk.",
+  "verdict": "Solid",
+  "verdictWhy": "A practical, low-risk habit.",
+  "read": 4,
+  "readWhy": "Clear example questions.",
+  "sources": [
+   {
+    "title": "Why create an Ontology?",
+    "site": "palantir.com",
+    "href": "https://palantir.com/docs/foundry/ontology/why-ontology/"
+   },
+   {
+    "title": "The Palantir Ontology, explained",
+    "site": "bdemerson.com",
+    "href": "https://www.bdemerson.com/article/palantir-ontology-explained"
+   }
+  ]
+ },
+ {
+  "n": 23,
+  "date": "Oct 28, 2026",
+  "url": "https://www.instagram.com/reel/DfDHumJNlXl/",
+  "platform": "Instagram",
+  "title": "The 'Black Rifle method': launch a brand off an angry crowd",
+  "method": "Scrape forums for anger plus 'what do I buy instead', white-label a rival, recruit angry influencers with equity",
+  "summary": "Black Rifle Coffee rode the Starbucks boycott. Scrape forums for angry posts asking what to buy instead, white-label a competing product, and give equity to influencers who are already hate-posting. (Full detail from the TikTok version.)",
+  "research": "Black Rifle got national attention in 2017 by pledging to hire 10,000 veterans in response to Starbucks' pledge to hire refugees. Angus notes that this playbook is common among political grifters.",
+  "analysis": "Spotting unmet demand from anger is valid market research. Building a brand mainly on outrage is fragile and polarising, and white-label products are easy to copy. Giving equity to influencers has legal and disclosure duties.",
+  "verdict": "Risky",
+  "verdictWhy": "Real history, but an ethically and commercially fragile playbook.",
+  "read": 3,
+  "readWhy": "The Instagram audio is choppy; the TikTok cut is clearer.",
+  "sources": [
+   {
+    "title": "Black Rifle Coffee Company",
+    "site": "wikipedia.org",
+    "href": "https://en.wikipedia.org/wiki/Black_Rifle_Coffee_Company"
+   },
+   {
+    "title": "Starbucks pledges to hire 10,000 refugees",
+    "site": "snopes.com",
+    "href": "https://www.snopes.com/news/2017/01/30/starbucks-to-hire-10000-refugees/"
+   }
+  ]
+ },
+ {
+  "n": 24,
+  "date": "Oct 20, 2026",
+  "url": "https://www.instagram.com/reel/DeuIcpGxThs/",
+  "platform": "Instagram",
+  "title": "Bounty pages to book celebrities",
+  "method": "Research what a celebrity wants to do, pitch an episode around it, offer a referral bounty to whoever connects you",
+  "summary": "Pick a celebrity who fits your audience, have AI find interview moments where they said they want to do something, pitch an episode built around that, and post a bounty page paying whoever makes the introduction. Cites Bobbi Althoff.",
+  "research": "I could not find solid reporting on Althoff's bounty pages. A 2023 video discusses claims that she paid guests. Personalised pitches built on a guest's stated interests are standard podcast-booking advice.",
+  "analysis": "The research-and-tailor part is excellent. Public bounties can look desperate and annoy the celebrity's team. Treat the Althoff origin story as unverified.",
+  "verdict": "Useful with caveats",
+  "verdictWhy": "Good pitching tactics, unverified origin story.",
+  "read": 3,
+  "readWhy": "Fun, but the bounty mechanics are vague.",
+  "sources": [
+   {
+    "title": "Bobbi Althoff paid guests to come on her show (video)",
+    "site": "youtube.com",
+    "href": "https://www.youtube.com/watch?v=U-B5zl93ENg"
+   }
+  ]
+ },
+ {
+  "n": 25,
+  "date": "Oct 9, 2026",
+  "url": "https://www.instagram.com/reel/DeSJlofNaIl/",
+  "platform": "Instagram",
+  "title": "Predict a brand's slump from review tone",
+  "method": "Score the tone of Amazon reviews over time and compare it with filings and stock moves",
+  "summary": "Pick 10–20 brands that sell heavily on Amazon, scrape two years of reviews, have a small model score the tone, chart it over time, and compare it with quarterly SEC filings and the stock price. Citing a University of Michigan study, he says sudden negative tone tends to come before weaker sales and returns.",
+  "research": "The study is real: Jin (University of Michigan–Dearborn), Journal of Business Finance & Accounting, 2023, found review tone helps predict firm fundamentals. A 2018 Journal of Financial Economics paper using 14.5M Amazon reviews found similar stock-return signals.",
+  "analysis": "Accurately sourced, which is rare for him. Caveats: hedge funds already use such data, backtests overfit easily, scraping Amazon breaks its terms, and 'almost always' overstates academic findings. He clearly says it's not financial advice.",
+  "verdict": "Useful with caveats",
+  "verdictWhy": "Evidence-backed, but hard to turn into an edge.",
+  "read": 4,
+  "readWhy": "Clear steps that follow the study's logic.",
+  "sources": [
+   {
+    "title": "Can tone of consumer product reviews predict fundamentals? (Jin 2023)",
+    "site": "onlinelibrary.wiley.com",
+    "href": "https://onlinelibrary.wiley.com/doi/10.1111/jbfa.12680"
+   },
+   {
+    "title": "The customer knows best (JFE 2018)",
+    "site": "sciencedirect.com",
+    "href": "https://www.sciencedirect.com/science/article/abs/pii/S0304405X18300266"
+   }
+  ]
+ },
+ {
+  "n": 26,
+  "date": "Oct 7, 2026",
+  "url": "https://www.instagram.com/reel/DeNjir4xlrG/",
+  "platform": "Instagram",
+  "title": "Vibe-code your job referrals",
+  "method": "Analyse LinkedIn connections and new hires, sort them into four personality types, tailor outreach for referrals",
+  "summary": "Export your LinkedIn connections, find newly hired or promoted people with a sales-data tool, sort everyone into four types (confident, influencer, steady, introverted techie) and write messages that match each one's style.",
+  "research": "Referrals really do outperform: Ashby's study of 38M+ applications found referred candidates were about 1% of volume but around 40% reached interview. The four types look like the DISC model, which is popular but has weak scientific backing.",
+  "analysis": "Networking for referrals is one of the best-supported job-search tactics. Mass automation and scraping LinkedIn can get your account restricted. Keep messages personal and send them yourself.",
+  "verdict": "Solid",
+  "verdictWhy": "Well-supported core idea.",
+  "read": 4,
+  "readWhy": "Concrete message examples.",
+  "sources": [
+   {
+    "title": "Are referred candidates more likely to get hired?",
+    "site": "ashbyhq.com",
+    "href": "https://www.ashbyhq.com/talent-trends-report/reports/referrals"
+   },
+   {
+    "title": "Job referrals: why 6% of applicants got 29% of hires",
+    "site": "linkedinrank.com",
+    "href": "https://linkedinrank.com/blogs/job-referrals-why-they-work"
+   }
+  ]
+ },
+ {
+  "n": 27,
+  "date": "Oct 5, 2026",
+  "url": "https://www.tiktok.com/@angusthenontechnical/video/7693278061743115533",
+  "platform": "TikTok mirror",
+  "title": "Replace a $15K coaching programme with AI",
+  "method": "Have AI audit your business data for blind spots, then find how experts solved the same problems",
+  "summary": "Citing Steven Bartlett's guests on investing in education and coaching, he suggests having AI read your connected business software, list the 'brutal truth' problems, then search where experts in your niche talk and report how others solved them.",
+  "research": "I didn't find a source for the 'number one reason' claim about Bartlett's guests. His own view that AI gives average advice but is good at reading your data matches common reports on what AI is good and bad at.",
+  "analysis": "A reasonable way to use AI as an analyst. It isn't a substitute for a coach who holds you accountable. Giving an AI access to all your business data raises privacy and security questions.",
+  "verdict": "Useful with caveats",
+  "verdictWhy": "Sensible, but vague.",
+  "read": 3,
+  "readWhy": "Short on concrete steps.",
+  "sources": []
+ },
+ {
+  "n": 28,
+  "date": "Oct 2, 2026",
+  "url": "https://www.instagram.com/reel/Dd_7b41RsOx/",
+  "platform": "Instagram",
+  "title": "Identify website visitors and email them automatically",
+  "method": "Install PostHog, group visitors into types, send each type an automatic follow-up email",
+  "summary": "Install PostHog analytics, wait two weeks, group visitor behaviour into types, write a follow-up email for each type, and auto-send it when someone leaves, using visitor-ID tools for those who haven't opted in (which he says only find an email about 20% of the time).",
+  "research": "Visitor identification mostly works at the company level (reverse IP); person-level matching is partial and vendors disagree on GDPR compliance. In Canada, CASL needs express or implied consent before sending commercial emails, so emailing an identified-but-not-opted-in visitor is a problem.",
+  "analysis": "Segmenting follow-ups for people who did opt in is good practice. Emailing de-anonymised visitors is creepy and, under CASL or GDPR, likely non-compliant. Paid partner disclosure: he says elsewhere that he works with PostHog as a channel partner.",
+  "verdict": "Risky",
+  "verdictWhy": "Fine for opted-in leads; risky for everyone else, especially in Canada.",
+  "read": 3,
+  "readWhy": "Dense, with a tool name that's unclear in the audio.",
+  "sources": [
+   {
+    "title": "How to identify website visitors: 6 methods",
+    "site": "triggerbee.com",
+    "href": "https://triggerbee.com/blog/identify-website-visitors"
+   },
+   {
+    "title": "GDPR-compliant visitor identification tools",
+    "site": "snitcher.com",
+    "href": "https://www.snitcher.com/blog/gdpr-compliant-visitor-identification-tools"
+   },
+   {
+    "title": "CRTC guidance on implied consent (CASL)",
+    "site": "crtc.gc.ca",
+    "href": "https://crtc.gc.ca/eng/com500/guide.htm"
+   }
+  ]
+ },
+ {
+  "n": 29,
+  "date": "Sep 30, 2026",
+  "url": "https://www.tiktok.com/@angusthenontechnical/video/7691464226547846414",
+  "platform": "TikTok mirror",
+  "title": "Ryan Serhant's 'keep sending value' follow-up",
+  "method": "Use new content to re-engage quiet CRM contacts, ranked by relevance",
+  "summary": "Serhant's team keeps sending useful things until you reply. Save each new article in a database, find contacts in your CRM who've gone quiet, have a small model rate how relevant the article is to each, and email the most relevant ones.",
+  "research": "Serhant's 'follow up with value, without expecting a response' and 'follow up until they buy, die or say no' are well documented in interviews and real-estate training write-ups.",
+  "analysis": "Value-based nurture beats 'just checking in'. Mind consent rules (CASL for Canadian contacts) and don't over-send. The transcript is partly cut off, so details are thin.",
+  "verdict": "Solid",
+  "verdictWhy": "Matches proven sales practice.",
+  "read": 3,
+  "readWhy": "The idea is clear but the steps trail off.",
+  "sources": [
+   {
+    "title": "Follow up like Serhant",
+    "site": "nowbam.com",
+    "href": "https://nowbam.com/follow-up-like-serhant-8-things-ryan-serhant-is-doing-that-most-agents-dont-do/"
+   },
+   {
+    "title": "How a billion-dollar broker sells without selling",
+    "site": "pjfp.com",
+    "href": "https://pjfp.com/ryan-serhant-billion-dollar-broker-sell-without-selling/"
+   }
+  ]
+ }
+]

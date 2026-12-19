@@ -1,0 +1,24 @@
+{
+  "project_summary": "Low-cost sensor that detects early bearing failure in small wind turbines.",
+  "topic_keywords": [
+    "bearing failure",
+    "vibration sensing",
+    "wind turbine"
+  ],
+  "past_awards": [
+    {
+      "title": "Vibration analytics for predictive maintenance",
+      "abstract": "Phase I will validate a low-cost vibration sensing platform for predictive maintenance of rotating equipment with commercial potential in energy.",
+      "agency": "DOE",
+      "year": 2024
+    },
+    {
+      "title": "Edge AI bearing fault detection",
+      "abstract": "We propose edge machine learning for bearing fault detection in wind turbines, reducing maintenance cost.",
+      "agency": "NSF",
+      "year": 2023
+    }
+  ],
+  "applicant_country": "CA",
+  "jurisdiction": "CA"
+}

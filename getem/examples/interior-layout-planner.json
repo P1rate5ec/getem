@@ -1,0 +1,22 @@
+{
+  "room": {
+    "name": "Living room",
+    "length_cm": 480,
+    "width_cm": 360,
+    "height_cm": 250,
+    "doors": 1,
+    "windows": 2
+  },
+  "inspiration": [
+    "Warm minimalist, oak floors, linen sofa, black metal lamps",
+    "Japandi with low furniture and plants"
+  ],
+  "budget": 3000.0,
+  "must_keep": [
+    {
+      "item": "bookshelf",
+      "w_cm": 80,
+      "d_cm": 30
+    }
+  ]
+}

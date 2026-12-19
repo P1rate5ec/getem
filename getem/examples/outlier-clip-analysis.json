@@ -1,0 +1,30 @@
+{
+  "clips": [
+    {
+      "channel": "StreamerA",
+      "title": "Clip 1",
+      "views": 12000,
+      "duration_s": 31
+    },
+    {
+      "channel": "StreamerA",
+      "title": "Clip 2",
+      "views": 9000,
+      "duration_s": 45
+    },
+    {
+      "channel": "StreamerA",
+      "title": "Insane comeback",
+      "views": 210000,
+      "duration_s": 28
+    },
+    {
+      "channel": "StreamerA",
+      "title": "Clip 4",
+      "views": 11000,
+      "duration_s": 52
+    }
+  ],
+  "outlier_threshold": 3.0,
+  "rights_confirmed": true
+}

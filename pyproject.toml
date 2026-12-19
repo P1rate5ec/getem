@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "getem"
+version = "0.3.0"
+description = "getem: a local-first opportunity-radar workbench. 30 research methods, one engine, many surfaces (CLI, web UI, HTTP API, MCP)."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+# Optional integrations. The core never needs them; connectors fall back when absent.
+fetch = ["scrapling"]
+docs = ["docling"]
+all = ["scrapling", "docling"]
+
+[project.scripts]
+getem = "getem.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["getem*"]
+
+[tool.setuptools.package-data]
+getem = ["examples/*.json", "data/*", "web/templates/*", "web/static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

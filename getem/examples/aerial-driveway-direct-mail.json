@@ -1,0 +1,19 @@
+{
+  "service_area": "Kanata, ON",
+  "min_stain_score": 6.0,
+  "own_job_photos": true,
+  "candidates": [
+    {
+      "address": "10 Example Cres",
+      "imagery_date_old": "2023-06",
+      "imagery_date_new": "2025-07",
+      "stain_score": 8
+    },
+    {
+      "address": "12 Example Cres",
+      "imagery_date_new": "2025-07",
+      "stain_score": 3
+    }
+  ],
+  "imagery_licence_permits_analysis": true
+}

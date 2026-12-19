@@ -1,0 +1,25 @@
+{
+  "product": "ExampleForms (online form builder)",
+  "competitors": [
+    "Typeform",
+    "Google Forms"
+  ],
+  "buyer_questions": [
+    "What is the best free form builder?",
+    "Typeform alternatives"
+  ],
+  "ai_answers": [
+    {
+      "assistant": "ChatGPT",
+      "question": "What is the best free form builder?",
+      "answer": "Google Forms, Typeform, Tally...",
+      "cited_urls": [
+        "https://example.com/review"
+      ]
+    }
+  ],
+  "honest_differentiators": [
+    "Unlimited free responses",
+    "EU data hosting"
+  ]
+}

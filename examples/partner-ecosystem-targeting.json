@@ -1,0 +1,21 @@
+{
+  "your_product": "Example returns-management app",
+  "platforms": [
+    "Shopify"
+  ],
+  "partner_directories": [
+    {
+      "platform": "Shopify",
+      "partner": "Example Agency",
+      "category": "Plus partner",
+      "url": "https://www.shopify.com/partners/directory"
+    }
+  ],
+  "technographics": [
+    {
+      "company": "Example Apparel",
+      "platform": "Shopify Plus",
+      "size": "50-200"
+    }
+  ]
+}

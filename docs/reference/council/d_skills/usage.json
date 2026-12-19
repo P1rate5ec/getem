@@ -1,0 +1,44 @@
+[
+  {
+    "model": "claude-haiku-5-5",
+    "in": 14054,
+    "out": 9189,
+    "stop": "end_turn"
+  },
+  {
+    "model": "claude-opus-5-5",
+    "in": 14054,
+    "out": 7945,
+    "stop": "end_turn"
+  },
+  {
+    "model": "claude-sonnet-5-5",
+    "in": 14054,
+    "out": 11673,
+    "stop": "end_turn"
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "in": 27321,
+    "out": 4072,
+    "stop": "end_turn"
+  },
+  {
+    "model": "claude-opus-5-5",
+    "in": 27321,
+    "out": 2662,
+    "stop": "end_turn"
+  },
+  {
+    "model": "claude-sonnet-5-5",
+    "in": 27321,
+    "out": 2711,
+    "stop": "end_turn"
+  },
+  {
+    "model": "claude-opus-5-5",
+    "in": 32203,
+    "out": 6545,
+    "stop": "end_turn"
+  }
+]

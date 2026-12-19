@@ -1,0 +1,28 @@
+{
+  "service": "Residential gutter cleaning",
+  "area": "Ottawa, ON",
+  "own_price": 189.0,
+  "method": "public_listings",
+  "caller_identifies_self": true,
+  "public_prices": [
+    {
+      "competitor": "A",
+      "price": 149,
+      "tier": "basic",
+      "source_url": "https://a.example/pricing",
+      "date": "2026-12-01"
+    },
+    {
+      "competitor": "B",
+      "price": 199,
+      "source_url": "https://b.example",
+      "date": "2026-12-01"
+    },
+    {
+      "competitor": "C",
+      "price": 249,
+      "source_url": "https://c.example",
+      "date": "2026-12-02"
+    }
+  ]
+}

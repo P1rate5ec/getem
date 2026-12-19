@@ -1,0 +1,31 @@
+{
+  "demand_items": [
+    {
+      "item": "DeWalt 20V drill kit",
+      "sold_price": 140,
+      "days_to_sell": 3
+    }
+  ],
+  "auction_lots": [
+    {
+      "lot": "A12",
+      "item": "DeWalt 20V drill kit",
+      "buy_price": 60,
+      "condition": "used",
+      "fixed_costs": 10,
+      "shipping": 0
+    },
+    {
+      "lot": "A13",
+      "item": "Bike",
+      "buy_price": 120,
+      "condition": "unknown",
+      "fixed_costs": 20,
+      "shipping": 0
+    }
+  ],
+  "buyer_premium_pct": 16.5,
+  "selling_fee_pct": 5.0,
+  "sales_tax_pct": 13.0,
+  "min_roi_pct": 30.0
+}

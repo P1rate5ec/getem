@@ -1,0 +1,14 @@
+{
+  "market": "Outdoor apparel",
+  "influencer_equity_planned": false,
+  "posts": [
+    {
+      "text": "Their jackets used to last ten years, now the zipper breaks in one season. What do I buy instead?",
+      "source_url": "https://example.com/t/1"
+    },
+    {
+      "text": "Looking for a jacket brand that still repairs zippers for free",
+      "source_url": "https://example.com/t/2"
+    }
+  ]
+}

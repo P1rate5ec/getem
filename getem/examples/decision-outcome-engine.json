@@ -1,0 +1,24 @@
+{
+  "new_situation": "Quote a 2,400 sq ft roof replacement for a repeat customer",
+  "min_sample": 10,
+  "decisions": [
+    {
+      "id": 1,
+      "category": "roof-repeat",
+      "price": 14000,
+      "outcome": "win"
+    },
+    {
+      "id": 2,
+      "category": "roof-repeat",
+      "price": 16500,
+      "outcome": "loss"
+    },
+    {
+      "id": 3,
+      "category": "roof-new",
+      "price": 15000,
+      "outcome": "win"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "product": "ExampleRentals booking site",
+  "customer_goal": "rent out a cottage for summer weekends",
+  "platforms": [
+    {
+      "platform": "Kijiji",
+      "audience_size": "large",
+      "rules_url": "https://www.kijiji.ca/",
+      "notes": "cottage rental listings"
+    },
+    {
+      "platform": "Facebook groups",
+      "audience_size": "medium",
+      "notes": "local cottage owner groups"
+    }
+  ]
+}
