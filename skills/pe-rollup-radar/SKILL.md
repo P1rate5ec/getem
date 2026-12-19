@@ -50,7 +50,7 @@ Exit codes: 0 done; 5 partial (tell the user which data was missing, from the Da
 | replay | bool | no (false) | Mark the run as a replay of a kept or old dated list (set by `getem watch pe-rollup-radar --replay`). |
 | domains | list | no ([]) | Domain names supplied directly (skips the feed and the file). |
 | trades | dict | no ({}) | Replace the trade keyword map: {"roofing": ["roofing", "roofer"], ...}. |
-| suffixes | list | no ([]) | Replace the suffix words (default: group, partners, holdings, alliance, brands). |
+| suffixes | list | no ([]) | Replace the suffix words (default: group, partners, holdings, alliance, brands, collective, companies, centers, clinics, hospitals). |
 | rdap_records | list | no ([]) | Registration facts you already have: [{domain, registered, registrar}]. |
 | site_checks | list | no ([]) | Site checks you already have: [{domain, status, final_url, parked}]. |
 | form_d_filings | list | no ([]) | SEC Form D filings you already found: [{entity, filed, domain, amount, url, matched_on}]. |
@@ -61,21 +61,24 @@ Exit codes: 0 done; 5 partial (tell the user which data was missing, from the Da
 ## Manual path (no app)
 
 1. **Load the day's new names.** Use the user's 'domains' or 'nrd_file' if given. Manual source: the WhoisDS free daily newly-registered-domain list. One download per day is enough.
-2. **Filter in code, not by eye.** Keep .com names where a trade word (roofing, garage, hvac, plumbing, pest, landscaping, fencing, pool, auto glass, dental, vet, electric, window, door ...) is followed by group, partners, holdings, alliance or brands. Drop spam patterns. List the near misses with the reason: not .com, spam pattern, suffix before the trade ('Alliance Roofing' reads like one shop), keyword only inside another word, no trade, no suffix. (Deterministic: the app computes this.)
+2. **Filter in code, not by eye.** Keep .com names where a trade word (home services, HVAC, plumbing, electrical, roofing, garage door, pest, landscaping, tree care, fencing, pool, auto glass, collision, car wash, restoration, cleaning, fire and security, elevator, dental, vet, physical therapy, dermatology, eye care, behavioral health, med spa, urgent care, accounting, insurance agency, managed IT, funeral, childcare, towing ...) is followed by group, partners, holdings, alliance or brands (also collective, companies, centers, clinics, hospitals, "of America") at the end of the name; or the name ends in a generic platform phrase ("home services", "residential services", "facility services", "family of brands") or reads "Service Partners" / "Services Group". A keyword counts only at a word boundary, never inside another word or a well-known brand (Groupon, Glassdoor, talent pool). Drop spam patterns. List the near misses with the reason: not .com, spam pattern, a finance word in front of the suffix ('Roofing Capital Partners' reads like an investment firm), suffix before the trade ('Alliance Roofing' reads like one shop), keyword only inside another word, no trade, no suffix. Then mark each kept name's shape: platform-shaped (a suffix single shops rarely use, national or multi-state scope, a platform phrase) or shop-shaped (a surname, first name or city in front of the trade, family-business or lead-generation words, '<Name> Dental Group'). Shop-shaped names stay on the list with a low score and the reason. The keyword lists are in getem/data/rollup_keywords.json. (Deterministic: the app computes this.)
 3. **Check each flagged name with public records.** RDAP (rdap.verisign.com for .com): registration date and registrar only. Site: does it answer, is it a parking page. Optional: certificate-transparency logs. SEC EDGAR full-text search: a Form D in the last 12 months by the name or its initials (e.g. "GGG I LLC" for Guild Garage Group); note amount, date and link. Anything you could not check is "not checked", never a guess.
-4. **Score 1-10 with the table below.** Start at 3 and add the points; clamp to 1-10. (Deterministic: the app computes this; do not estimate it.)
+4. **Score 1-10 with the table below.** Start at 3 and add the points; clamp to 1-10. Anything not checked scores 0 and says "not checked"; anything checked that speaks against a roll-up takes points off. A brand-new registration, no site yet and no certificate yet are normal for a name from the new-domain feed and score 0. An initials-only Form D match can never lift a name into the top band (8-10) on its own: the score stops at 7 and the reasons say so. Each signal carries score_version and filter_version. (Deterministic: the app computes this; do not estimate it.)
 5. **Keep the running sheet.** One row per domain with first seen, last seen and outcome; count flagged names per trade per ISO week. Mark each signal confirmed or false when you learn what happened.
 6. **Report.** Table: domain, trade, registered, site, Form D, score and reasons. Optional summary: prompt 'summary' in references/prompts.md. Repeat the caveats.
 
 | Factor | Points |
 |---|---|
-| Trade word followed by a suffix word (base) | +3 |
-| Registered within 30 days of the feed date / more than 365 days before it | +1 / -1 |
+| Trade word followed by a suffix word, or a generic platform phrase (base) | +3 |
+| Name shape, per cue: platform-shaped / shop-shaped (at most +2 / -2 in all) | +1 / -1 |
+| Registered within 30 days of the feed date / more than 365 days before it | 0 / -1 |
+| RDAP was asked and has no record of the name | -1 |
 | Registrar is a corporate brand-protection registrar | +1 |
 | Site is live (HTTP 200-399) / is a parking or for-sale page | +1 / -1 |
 | A TLS certificate is issued and the site is not already counted as live | +1 |
-| Form D in the last 12 months matched by name / by initials only | +3 / +2 |
-| That Form D offering is $10,000,000 or more | +1 |
+| Form D in the last 12 months matched by the full name / by initials only | +3 / +1 |
+| Form D search ran and found nothing in the last 12 months | -1 |
+| A full-name Form D offering is $10,000,000 or more | +1 |
 | PE or investment-banking signals supplied by the user | +2 |
 
 ## Output

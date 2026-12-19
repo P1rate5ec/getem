@@ -721,7 +721,7 @@ def test_full_run_against_local_ollama_needs_no_key_and_sends_no_authorization(o
     assert user["role"] == "user" and "fremontelectriciangroup.com" in user["content"]
     # the score came from code, not from the model
     [s] = service.search_signals(RADAR)["data"]
-    assert s["score"] == 3
+    assert s["score"] == 2                                             # base 3, -1 city-shaped name
     usage = rec["result"]["run"]["usage"]
     assert usage["llm_calls"] == 1 and usage["input_tokens"] == 11 and usage["output_tokens"] == 7
     assert usage["cost_usd_estimate"] is None                       # local: no price
@@ -1004,8 +1004,8 @@ def test_signals_csv_columns_and_content():
                                   "first_seen", "last_seen", "outcome", "reasons", "sources"]
     [row] = rows
     assert (row["key"], row["trade"], row["score"], row["outcome"], row["method"], row["kind"]) == (
-        "texasroofinggroup.com", "roofing", "4", "pending", RADAR, "domain")
-    assert "trade_suffix_match (+3)" in row["reasons"] and "registration (+1)" in row["reasons"]
+        "texasroofinggroup.com", "roofing", "3", "pending", RADAR, "domain")   # a fresh registration is expected: 0
+    assert "trade_suffix_match (+3)" in row["reasons"] and "registration (+0)" in row["reasons"]
     assert row["sources"] == "https://rdap.example/domain/texasroofinggroup.com"
     assert service.signals_to_csv([]) == ",".join(service.SIGNAL_CSV_COLUMNS) + "\n"
 
@@ -1082,7 +1082,9 @@ def test_cli_signals_formats(capsys):
     assert main(["signals", RADAR, "--format", "csv"]) == 0
     rows = list(csv.DictReader(io.StringIO(capsys.readouterr().out)))
     assert len(rows) == 4 and {r["key"] for r in rows} >= {"texasroofinggroup.com", "ohiohvacholdings.com"}
-    assert all(r["signal_id"].startswith("sig_") and r["score"] == "3" for r in rows)
+    assert all(r["signal_id"].startswith("sig_") for r in rows)
+    assert {r["key"]: r["score"] for r in rows} == {"texasroofinggroup.com": "3", "ohioroofingpartners.com": "4",
+                                                    "sunsetpoolpartners.com": "4", "ohiohvacholdings.com": "4"}
     assert main(["signals", RADAR, "--format", "csv", "--trade", "roofing", "--limit", "1"]) == 0
     assert len(capsys.readouterr().out.splitlines()) == 2             # header + one row
     assert main(["signals", "--format", "json", "--query", "pool"]) == 0
