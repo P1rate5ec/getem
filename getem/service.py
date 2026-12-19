@@ -25,6 +25,7 @@ from .core.llm import CLOUD_PROVIDERS, LLMError, get_provider, ollama_reachable,
 from .core.pipeline import RunOptions, run_tool
 from .core.registry import UnknownToolError, registry
 from .core.report import to_markdown
+from . import store as store_mod
 from .store import OUTCOMES, Store, new_id
 
 EXIT = {"ok": 0, "error": 1, "usage": 2, "blocked": 3, "invalid": 4, "partial": 5}
@@ -156,7 +157,10 @@ def run_method(slug: str, data: Any, *, provider: str | None = None, model: str 
             store.add_run(record)
             signals = _signals_from(result)
             if signals:
-                record["signals_stored"] = store.upsert_signals(tool.slug, signals, record["run_id"])
+                up = store.upsert_signals_detailed(tool.slug, signals, record["run_id"])
+                record["signals_stored"] = up["stored"]
+                warnings += up["notes"][:5] + ([f"... and {len(up['notes']) - 5} more date/score notes"]
+                                               if len(up["notes"]) > 5 else [])
             if res.status in ("ok", "partial") and _is_outbound(tool):
                 from . import approvals
                 apr = approvals.queue_run_drafts(store, tool, record, _drafts_from(result))
@@ -202,6 +206,7 @@ def history(method: str | None = None, *, limit: int = 20, weeks: int = 8) -> di
         "runs": store.list_runs(method, limit=limit),
         "top_signals": store.search_signals(method, limit=10),
         "trade_trend": store.trade_trend(method, weeks=weeks),
+        "trade_change": store.trade_change(method),
     })
 
 
@@ -218,8 +223,21 @@ def search_signals(method: str | None = None, *, q: str | None = None, trade: st
                                                   min_score=ms, outcome=outcome or None, limit=lim))
 
 
+# Signal export layout. Versioned: columns and fields are only ever APPENDED, never renamed,
+# removed or reordered, so a spreadsheet or script built on an older layout keeps working.
+#   v1: signal_id .. sources (the first 11 CSV columns; JSON had no reasons/sources text)
+#   v2: + score_version, filter_version, registered_on, form_d_filed_on, origin,
+#         confirmed_on, proof_url, lead_days, unproven
+EXPORT_LAYOUT_VERSION = 2
 SIGNAL_CSV_COLUMNS = ("signal_id", "method", "kind", "key", "trade", "score", "first_seen", "last_seen",
-                      "outcome", "reasons", "sources")
+                      "outcome", "reasons", "sources",
+                      "score_version", "filter_version", "registered_on", "form_d_filed_on", "origin",
+                      "confirmed_on", "proof_url", "lead_days", "unproven")
+# JSON export: a stored signal has exactly these fields, in this order.
+SIGNAL_JSON_FIELDS = ("signal_id", "method", "kind", "key", "trade", "score", "reasons", "evidence",
+                      "first_seen", "last_seen", "outcome",
+                      "score_version", "filter_version", "registered_on", "form_d_filed_on", "origin",
+                      "confirmed_on", "proof_url", "lead_days", "unproven")
 
 
 def signals_to_csv(signals: list[dict[str, Any]]) -> str:
@@ -231,8 +249,9 @@ def signals_to_csv(signals: list[dict[str, Any]]) -> str:
                             if isinstance(r, dict) and isinstance(r.get("points"), (int, float)))
         sources = " ".join(sorted({str(e.get("source_url")) for e in s.get("evidence") or []
                                    if isinstance(e, dict) and e.get("source_url")}))
-        row = [s.get("signal_id"), s.get("method"), s.get("kind"), s.get("key"), s.get("trade"), s.get("score"),
-               s.get("first_seen"), s.get("last_seen"), s.get("outcome"), reasons, sources]
+        row = [reasons if c == "reasons" else sources if c == "sources" else
+               ("yes" if s.get(c) else "no" if s.get(c) is False else None) if c == "unproven" else s.get(c)
+               for c in SIGNAL_CSV_COLUMNS]
         # neutralise spreadsheet formulas in cells that came from outside data
         w.writerow(["" if c is None else ("'" + c if isinstance(c, str) and c.lstrip()[:1] in ("=", "+", "-", "@") else c) for c in row])
     return buf.getvalue()
@@ -243,14 +262,114 @@ def signals_csv(method: str | None = None, **filters: Any) -> dict[str, Any]:
     return envelope("ok", {"csv": signals_to_csv(r["data"])}) if r["ok"] else r
 
 
-def record_outcome(signal_id: str, outcome: str, note: str | None = None, surface: str = "python") -> dict[str, Any]:
+def signals_export(method: str | None = None, **filters: Any) -> dict[str, Any]:
+    """The versioned JSON export: {layout_version, fields, signals}."""
+    r = search_signals(method, **filters)
+    if not r["ok"]:
+        return r
+    return envelope("ok", {"layout_version": EXPORT_LAYOUT_VERSION, "fields": list(SIGNAL_JSON_FIELDS),
+                           "signals": [{k: s.get(k) for k in SIGNAL_JSON_FIELDS} for s in r["data"]]})
+
+
+def signal_history(signal_id: str) -> dict[str, Any]:
+    """One signal with its score history and its outcome history (both oldest first)."""
+    store = _store()
+    sig = store.get_signal(str(signal_id))
+    if not sig:
+        return _usage(f"unknown signal '{signal_id}'")
+    return envelope("ok", {"signal": sig, "scores": store.score_history(sig["signal_id"]),
+                           "outcomes": store.outcome_history(sig["signal_id"])})
+
+
+def record_outcome(signal_id: str, outcome: str, note: str | None = None, surface: str = "python", *,
+                   confirmed_on: str | None = None, proof_url: str | None = None) -> dict[str, Any]:
+    """Record what happened to a signal. Outcomes are append-only; the signal carries the latest.
+
+    confirmed_on (YYYY-MM-DD, the first public announcement) and proof_url (http/https) are
+    optional. lead_days = confirmed_on - first_seen. A 'confirmed' without proof_url is stored
+    but comes back with unproven=true and a warning."""
     if outcome not in OUTCOMES:
         return _usage(f"outcome must be one of {list(OUTCOMES)}")
+    confirmed_on = str(confirmed_on).strip() if confirmed_on not in (None, "") else None
+    proof_url = str(proof_url).strip() if proof_url not in (None, "") else None
+    if confirmed_on is not None:
+        if outcome != "confirmed":
+            return _usage("a confirmation date only goes with the outcome 'confirmed'")
+        if store_mod.valid_day(confirmed_on) != confirmed_on:
+            return _usage(f"confirmed_on must be a real date as YYYY-MM-DD, from {store_mod.MIN_DAY} "
+                          "and not in the future")
+    if proof_url is not None:
+        if outcome == "pending":
+            return _usage("a proof link only goes with the outcome 'confirmed' or 'false'")
+        from urllib.parse import urlsplit
+        try:
+            u = urlsplit(proof_url)
+            ok_url = u.scheme in ("http", "https") and bool(u.hostname)
+        except ValueError:
+            ok_url = False
+        if not ok_url or len(proof_url) > 2000 or any(c.isspace() or ord(c) < 32 for c in proof_url):
+            return _usage("proof_url must be an http:// or https:// link")
     store = _store()
-    if not store.record_outcome(str(signal_id), outcome, note):
+    if not store.record_outcome(str(signal_id), outcome, note, confirmed_on=confirmed_on, proof_url=proof_url):
         return _usage(f"unknown signal '{signal_id}'")
-    store.audit("outcome", {"signal_id": signal_id, "outcome": outcome}, surface)
-    return envelope("ok", store.get_signal(str(signal_id)))
+    store.audit("outcome", {"signal_id": signal_id, "outcome": outcome, "confirmed_on": confirmed_on,
+                            "proof_url": proof_url}, surface)
+    sig = store.get_signal(str(signal_id))
+    warnings = []
+    if sig["unproven"]:
+        warnings.append("confirmed without a proof link: counted, but flagged unproven (add --proof URL)")
+    if sig["outcome"] == "confirmed" and not sig["confirmed_on"]:
+        warnings.append("no confirmation date given, so lead time is unknown (add --date YYYY-MM-DD)")
+    if isinstance(sig["lead_days"], int) and sig["lead_days"] < 0:
+        warnings.append(f"the announcement came {-sig['lead_days']} day(s) before getem first saw this signal")
+    return envelope("ok", sig, warnings=warnings)
+
+
+# -- scoreboard -----------------------------------------------------------------------------------
+# Fewer decided signals than this and no hit rate is shown at all: a rate from a handful of
+# outcomes looks like knowledge and is not.
+SCOREBOARD_MIN_DECIDED = 20
+
+
+def _tally(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    confirmed = [r for r in rows if r["outcome"] == "confirmed"]
+    false = sum(1 for r in rows if r["outcome"] == "false")
+    decided = len(confirmed) + false
+    small = decided < SCOREBOARD_MIN_DECIDED
+    leads = sorted(r["lead_days"] for r in confirmed if isinstance(r["lead_days"], int))
+    mid = len(leads) // 2
+    median = None if not leads else leads[mid] if len(leads) % 2 else (leads[mid - 1] + leads[mid]) / 2
+    return {"total": len(rows), "pending": sum(1 for r in rows if r["outcome"] == "pending"),
+            "confirmed": len(confirmed), "false": false, "decided": decided,
+            "confirmed_unproven": sum(1 for r in confirmed if not r["proof_url"]),
+            "sample_too_small": small,
+            "hit_rate": None if small else round(len(confirmed) / decided, 4),
+            "lead_days": {"n": len(leads), "median": median,
+                          "min": leads[0] if leads else None, "max": leads[-1] if leads else None}}
+
+
+def scoreboard(method: str | None = "pe-rollup-radar") -> dict[str, Any]:
+    """How the radar's calls turned out. hit_rate = confirmed / (confirmed + false), and it is
+    null (sample_too_small=true) until SCOREBOARD_MIN_DECIDED signals have been decided, overall
+    and per version. Shape: docs/CONTRACTS.md section 7a."""
+    if method:
+        try:
+            method = _tool(method).slug
+        except UnknownToolError as e:
+            return _usage(str(e.args[0]))
+    rows = _store().outcome_rows(method or None)
+    groups: dict[tuple[Any, Any], list[dict[str, Any]]] = {}
+    for r in rows:
+        groups.setdefault((r["score_version"], r["filter_version"]), []).append(r)
+    data = {"method": method or None, "min_decided": SCOREBOARD_MIN_DECIDED, **_tally(rows),
+            "by_version": [{"score_version": sv, "filter_version": fv, **_tally(g)}
+                           for (sv, fv), g in sorted(groups.items(), key=lambda kv: (str(kv[0][0] or ""), str(kv[0][1] or "")))]}
+    warnings = []
+    if data["sample_too_small"]:
+        warnings.append(f"only {data['decided']} decided signal(s): no hit rate is shown below {SCOREBOARD_MIN_DECIDED}")
+    if data["confirmed_unproven"]:
+        warnings.append(f"{data['confirmed_unproven']} confirmed signal(s) have no proof link")
+    return envelope("ok", data, warnings=warnings)
 
 
 # -- watch ------------------------------------------------------------------------------

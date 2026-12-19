@@ -79,7 +79,7 @@ Exit codes: 0 done; 5 partial (tell the user which data was missing, from the Da
 
 ## Output
 
-A Markdown report with: run status, compliance results, a data-completeness table, the flagged names, the evidence found or "not checked", the scored table with reasons, the near misses with why each was not flagged, caveats and sources. The app also writes the same as JSON, and the signals as CSV (columns: signal_id, method, kind, key, trade, score, first_seen, last_seen, outcome, reasons, sources). Every run and signal is stored; 'getem history' shows the trade trend.
+A Markdown report with: run status, compliance results, a data-completeness table, the flagged names, the evidence found or "not checked", the scored table with reasons, the near misses with why each was not flagged, caveats and sources. The app also writes the same as JSON, and the signals as CSV (columns: signal_id, method, kind, key, trade, score, first_seen, last_seen, outcome, reasons, sources, score_version, filter_version, registered_on, form_d_filed_on, origin, confirmed_on, proof_url, lead_days, unproven). Every run and signal is stored; 'getem history' shows the trade trend.
 
 ## Current tools (2025-2026)
 

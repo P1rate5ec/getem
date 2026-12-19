@@ -275,12 +275,16 @@ def _cmd_history(args) -> int:
         trades = sorted({t["trade"] for t in trend},
                         key=lambda tr: (-sum(t["count"] for t in trend if t["trade"] == tr), tr))
         cell = {(t["trade"], t["iso_week"]): t["count"] for t in trend}
+        # CHANGE is the latest week against the ISO week right before it, and only that week:
+        # when there is no data for it the cell is "—", never a number across a gap.
+        change: dict[str, list[int]] = {}
+        for c in d.get("trade_change") or []:
+            if c["iso_week"] == weeks[-1]:
+                change.setdefault(c["trade"], []).extend([] if c["change"] is None else [c["change"]])
         rows = []
         for tr in trades:
             vals = [cell.get((tr, w)) for w in weeks]
-            delta = None
-            if len(weeks) > 1:
-                delta = f"{(vals[-1] or 0) - (vals[-2] or 0):+d}"
+            delta = f"{sum(change[tr]):+d}" if change.get(tr) else None
             rows.append([tr] + [v if v is not None else 0 for v in vals] + [delta])
         print(_table(rows, ["TRADE"] + weeks + ["CHANGE"]))
     else:
@@ -289,6 +293,12 @@ def _cmd_history(args) -> int:
 
 
 def _cmd_signals(args) -> int:
+    if args.history:
+        r = service.signal_history(args.history)
+        if not r["ok"]:
+            return _fail(r)
+        print(_json(r["data"]))
+        return 0
     r = service.search_signals(args.method, q=args.query, trade=args.trade, min_score=args.min_score,
                                outcome=args.outcome, limit=args.limit)
     if not r["ok"]:
@@ -306,10 +316,18 @@ def _cmd_signals(args) -> int:
 
 
 def _cmd_outcome(args) -> int:
-    r = service.record_outcome(args.signal_id, args.outcome, args.note, surface="cli")
+    r = service.record_outcome(args.signal_id, args.outcome, args.note, surface="cli",
+                               confirmed_on=args.date, proof_url=args.proof)
     if not r["ok"]:
         return _fail(r)
-    print(f"{r['data']['key']}: outcome set to {r['data']['outcome']}")
+    d = r["data"]
+    line = f"{d['key']}: outcome set to {d['outcome']}"
+    if d["outcome"] == "confirmed":
+        line += (f"; announced {_dash(d['confirmed_on'])}, lead time "
+                 + (f"{d['lead_days']} day(s)" if d["lead_days"] is not None else "—")
+                 + f", proof {_dash(d['proof_url'])}")
+    print(line)
+    _notes(r)
     return 0
 
 
@@ -468,12 +486,16 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--outcome", choices=["pending", "confirmed", "false"])
     a.add_argument("--limit", type=int, default=50)
     a.add_argument("--format", choices=["table", "json", "csv"], default="table")
+    a.add_argument("--history", metavar="SIGNAL_ID",
+                   help="print one signal with its score history and outcome history (JSON)")
     a.set_defaults(fn=_cmd_signals)
 
     a = sub.add_parser("outcome", help="record what happened to a signal")
     a.add_argument("signal_id")
     a.add_argument("outcome", choices=["pending", "confirmed", "false"])
     a.add_argument("--note")
+    a.add_argument("--date", metavar="YYYY-MM-DD", help="date of the first public announcement (with 'confirmed')")
+    a.add_argument("--proof", metavar="URL", help="http(s) link that proves the outcome")
     a.set_defaults(fn=_cmd_outcome)
 
     a = sub.add_parser("approve", help="review outbound drafts (nothing is ever sent by getem)")

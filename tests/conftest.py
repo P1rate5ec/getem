@@ -11,6 +11,12 @@ def _isolate(monkeypatch, tmp_path):
     monkeypatch.setenv("GETEM_HOME", str(tmp_path / "home"))
     monkeypatch.setenv("GETEM_NO_OLLAMA", "1")  # never probe a real local server in tests
 
+    # The store rejects dates in the future. Fixtures carry fixed dates (late 2026, early 2027),
+    # so pin the store's clock after them: the suite gives the same answer on any day.
+    import datetime
+    import getem.store as store_mod
+    monkeypatch.setattr(store_mod, "today", lambda: datetime.date(2027, 6, 30))
+
     def no_network(*a, **k):
         raise AssertionError("tests must not touch the network")
     import getem.connectors as con
