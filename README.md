@@ -109,14 +109,13 @@ getem outcome SIGNAL_ID false --note "a single shop"
 `--date` is the first public announcement; getem works out the **lead time** (days from
 first seen to the announcement). "Confirmed" without `--proof` is allowed and marked unproven.
 
-> **TO VERIFY AFTER MERGE (lead):** built by another worker at the same time as this
-> README, described from its brief, not from running it:
+> Checked against the merged commands' `--help`:
 > `getem brief [--week 2026-W51] [--format md|json] [-o FILE]` (the one-page weekly brief:
 > coverage of the week's feed days first, new names, what changed, filing-first finds,
 > trades heating up, the scoreboard, limits; no model involved),
 > `getem scoreboard [--json]` (counts, lead times, and a hit rate that is withheld until 20
 > signals are decided), `getem signals --export csv|json [-o FILE]` (the fixed export
-> layout), and the web pages Brief and Scoreboard. Check the flags and fix this box.
+> layout), and the web pages Brief and Scoreboard.
 
 Every run says what its names were: live feed, **SAMPLE DATA**, a **REPLAY** of a kept day,
 a local file, or nothing. A daily run exits:
@@ -191,7 +190,7 @@ getem doctor     [--json]
 getem --version      getem -v <command>   (show tracebacks)
 ```
 
-(`getem brief`, `getem scoreboard` and `getem signals --export`: see the TO VERIFY box above.)
+(`getem brief`, `getem scoreboard` and `getem signals --export`: see the box above.)
 
 Notes:
 

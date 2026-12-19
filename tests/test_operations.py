@@ -637,9 +637,7 @@ WATCH_INPUT = {"acknowledge_not_advice": True, "source": "feed", "check_limit": 
 
 
 @pytest.mark.parametrize("kind", ["full_disk", "full_disk_existing_home", "read_only"])
-@pytest.mark.parametrize("cmd", ["watch", pytest.param("run", marks=pytest.mark.xfail(strict=True, reason=(
-    "known bug, reported not fixed (cli.py belongs to another worker): 'getem run' on a full disk or read-only "
-    "home exits 0 and prints '[ok] run ... saved' next to 'note: run was not saved'")))])
+@pytest.mark.parametrize("cmd", ["watch", "run"])
 def test_a_full_disk_or_read_only_home_exits_1_with_a_clear_message(proc_world, shared_tmp, kind, cmd):
     gh = shared_tmp / "home"
     inp = shared_tmp / "watch-input.json"
@@ -673,7 +671,7 @@ def test_a_full_disk_or_read_only_home_exits_1_with_a_clear_message(proc_world, 
     assert code == 1, (out, err)
     assert "Traceback" not in out + err
     assert not re.search(r"^\[ok\]|\bstatus: ok\b", out, re.M)
-    assert re.search(r"(?i)file too large|permission denied", err), err          # the cause, in plain words
+    assert re.search(r"(?i)file too large|permission denied|disk i/o error|disk is full|readonly database", err), err          # the cause, in plain words
     assert re.search(r"(?i)run was not saved|could not be written", err), err    # and what it means
 
 

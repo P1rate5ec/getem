@@ -388,10 +388,9 @@ getem signals --history sig_0123456789abcdef           # score history and outco
 getem works out the **lead time**: days from when the radar first saw the name to the
 announcement. "Confirmed" without a proof link is allowed but marked unproven.
 
-> **TO VERIFY AFTER MERGE (lead):** the commands in this box were being built by another
-> worker at the same time as this guide and are described from their brief, not from
-> running them. Check the flags against `getem brief --help`, `getem scoreboard --help` and
-> `getem signals --help` and fix this box.
+> The flags below were checked against `getem brief --help`, `getem scoreboard --help` and
+> `getem signals --help` after the merge. `getem brief` also takes `--top N` and
+> `--include-people` (names from public Form D filings; off by default).
 >
 > - `getem scoreboard [--json]` — counts of pending, confirmed and false signals, lead times
 >   (median and range), broken down by score and filter version. The **hit rate** (confirmed

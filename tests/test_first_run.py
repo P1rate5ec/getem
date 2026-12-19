@@ -321,7 +321,7 @@ def test_daily_run_guide_covers_the_path_from_install_to_a_daily_run():
                  "LIVE FEED FAILED", "SOURCES DOWN", "SAMPLE DATA", "REPLAY", "GAP", "--gaps", "--replay",
                  "crontab", "systemctl --user", "launchctl", "getem.db", "feeds/nrd", "ledger.json",
                  "backup", "getem outcome", "--proof", "lead time", "scoreboard", "brief",
-                 "TO VERIFY AFTER MERGE", "First live run checklist"):
+                 "First live run checklist"):
         assert must in text, must
     exits = re.search(r"\| Exit \| Meaning \| What you do \|(.+?)\n\n", text, re.S).group(1)
     for code in ("**0**", "**5**", "**1**"):
@@ -410,7 +410,7 @@ def test_daily_script_reads_the_settings_file(tmp_path):
 
 # -- 6. README and docs say what the code does -----------------------------------------------
 
-PENDING = {"brief", "scoreboard"}  # built by another worker in parallel; marked TO VERIFY in the docs
+PENDING = set()
 
 
 @pytest.mark.parametrize("doc", ["README.md", "README_START_HERE.md", "docs/DAILY_RUN.md", "integrations/schedule/README.md"])
@@ -430,7 +430,6 @@ def test_readme_auth_and_network_sections_are_current():
     assert "Only `/api/health` is open" in text and "X-Getem-CSRF" in text and "getem login-link" in text
     assert "HttpOnly" in text and "GETEM_NET_ALLOW_LOCAL" in text and "GETEM_NRD_LOOKBACK_DAYS" in text
     assert "nothing has run" in text.lower() and "docs/DAILY_RUN.md" in text
-    assert "TO VERIFY AFTER MERGE" in text
     assert text.index("Roll-Up Radar") < text.index("29 earlier")
     assert "look-alike letters from other alphabets and some invisible format characters are not folded" not in text
     assert "OpenStreetMap User-Agent" not in text   # GETEM_CONTACT goes to sec.gov only now

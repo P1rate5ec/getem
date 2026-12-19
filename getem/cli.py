@@ -187,7 +187,9 @@ def _emit_run(r: dict[str, Any], args) -> int:
     u = rec["result"]["run"]["usage"]
     if not quiet:
         _notes({"warnings": [w for w in r["warnings"] if w not in rec["result"].get("warnings", [])]})
-        line = f"[{rec['status']}] run {rec['run_id']} saved"
+        unsaved = any("run was not saved" in str(w) for w in r["warnings"])
+        line = (f"[error] run {rec['run_id']} was NOT saved (result status: {rec['status']})" if unsaved
+                else f"[{rec['status']}] run {rec['run_id']} saved")
         if rec["signals_stored"]:
             line += f"; {rec['signals_stored']} signal(s) stored"
         if u["llm_calls"]:
@@ -195,6 +197,8 @@ def _emit_run(r: dict[str, Any], args) -> int:
             line += (f"; {rec['model']}: {u['llm_calls']} LLM call(s), {u['cached_calls']} cached, "
                      f"{u['input_tokens']}+{u['output_tokens']} tokens" + (f", ~{cost:.4f} USD" if cost else ""))
         print(line, file=sys.stderr)
+    if any("run was not saved" in str(w) for w in r["warnings"]):
+        return 1   # a run that could not be stored is never a success, whatever the result says
     return int(r["exit_code"])
 
 

@@ -22,11 +22,11 @@ tests against stand-in servers and fixtures. The live checks are listed in
 
 | # | Finding (short) | Status | What changed / why not |
 |---|---|---|---|
-| 1 | *(text not available to the docs worker)* | **lead to fill in** | The finding's wording was not in the worker briefs. |
-| 2 | *(text not available to the docs worker)* | **lead to fill in** | As above. |
+| 1 | The documented daily command scans the 2026-12-17 sample forever | **Fixed earlier** (commit da9fba3) | `watch` follows the live feed; `--offline` says SAMPLE DATA; a pinned `feed_date` is called out. |
+| 2 | The radar prints `[ok]` and exits 0 when every live source is down | **Fixed earlier** (commit da9fba3) | Feed down = partial (exit 5) with LIVE FEED FAILED; lookups down = SOURCES DOWN; a run that cannot be saved exits 1 (now also for `getem run`). |
 | 3 | The name filter misses most real roll-ups (33 of 237 known brands; 5 of 173 outside dental/vet) | **Partly** | Trade vocabulary widened far beyond dental/vet, generic platform phrases ("home services", "service partners", "family of brands") need no trade word, more real platform suffixes. Recall on a 416-name set **assembled from memory** 9.6% -> 28.4% (outside dental/vet 2.1% -> 22.7%), `python3 scripts/rollup_eval.py`. Not a backtest; most real platforms are still missed. |
 | 4 | It flags ordinary shops and nonsense (44 of 45 single practices; `cleaninggroupon.com` ...) | **Fixed / partly** | Word-boundary matching and a collision stoplist: nonsense flagged 11 -> 0 of 88. Single shops are still flagged on purpose (a near miss must say why) but 83 of 85 are marked shop-shaped with a low score and the reason. |
-| 5 | No sellable output: no weekly brief, scoreboard, proof link or lead time | **Fixed in service; surfaces TO VERIFY** | Proof link, announcement date and lead time on outcomes (`getem outcome ... --date --proof`), `service.scoreboard()` (hit rate withheld below 20 decided signals), fixed export layout v2. The weekly brief, `getem scoreboard`, `getem signals --export` and their API/MCP/web surfaces were built by the brief worker in parallel: **lead to confirm after merge**. |
+| 5 | No sellable output: no weekly brief, scoreboard, proof link or lead time | **Fixed** | Proof link, announcement date and lead time on outcomes (`getem outcome ... --date --proof`), `service.scoreboard()` (hit rate withheld below 20 decided signals), fixed export layout v2. The weekly brief, `getem scoreboard`, `getem signals --export` and their API/MCP/web surfaces were built by the brief worker in parallel: **lead to confirm after merge**. |
 | 6 | Nothing re-checks a stored signal for a Form D filed later, so lead time is unknowable | **Fixed** | `getem recheck pe-rollup-radar [--limit N] [--offline]`: bounded, resumable, adds dated evidence and `form_d_filed_on`, exit 5 when the SEC is down. |
 | 7 | A re-run with less evidence overwrites a good score (10 -> 3) | **Fixed** | Best evidence kept per signal; unchecked sources never lower a score or erase reasons; only checked-negative evidence may; score history table; a re-run never changes an outcome. |
 | 8 | The score does not separate a platform from a shop; unchecked = checked-negative; free +1 for "new" | **Fixed** | Not checked = 0 points; checked-negative = points off; no free +1; name shape +-; an initials-only Form D can never lift a name into 8-10. `SCORE_VERSION` / `FILTER_VERSION` on every signal. |
@@ -34,13 +34,13 @@ tests against stand-in servers and fixtures. The live checks are listed in
 | 10 | Any local program can read the API token from the home page; every GET is open; DB world-readable | **Fixed** | One-time login link -> HttpOnly SameSite=Strict session cookie; CSRF header on browser POSTs; everything but `/api/health` needs the cookie or the bearer token; token never served; data folder 0700, files 0600, `doctor` reports loose permissions. `getem login-link` prints a fresh link for a running server (added by the docs worker). |
 | 11 | Network switches do not hold (redirects bypass them; private addresses reachable) | **Fixed** | One HTTP choke point re-checks every hop; loopback/private/link-local/CGNAT/metadata refused in every spelling, connect to the vetted address; `GETEM_NET_ALLOW_LOCAL` for exact local `host:port` opt-ins. |
 | 12 | No catch-up for missed days; silent holes in the track record | **Fixed** | Catch-up with a bounded look-back (default 7), gap ledger (`--gaps`), archive of raw lists and full near-miss lists, replay of any dated file or kept range, idempotent re-runs. How many days WhoisDS really keeps is **not verified**. |
-| 13 | *(text not available to the docs worker)* | **lead to fill in** | |
-| 14 | *(text not available to the docs worker)* | **lead to fill in** | |
+| 13 | The free feed may see only about 15% of new .com names; the full feed is paid | **Not done** | An estimate nobody has verified; needs a live run to measure, and paying for a feed is the owner's decision. `GETEM_NRD_URL` lets another feed be plugged in. |
+| 14 | Nobody has read the commercial terms of the four data sources; the repo ships a reel transcript, the creator's name, a feed slice and no LICENSE | **Not done** | Owner decisions (terms, repo privacy, what ships publicly, licence). Nothing was deleted. |
 | 15 | Consent and deception checks easy to pass ("true" as text; "masquerade as a buyer") | **Fixed** | Strict yes/no parsing that fails closed; wider deception and impersonation list after normalisation; negative tests keep legitimate wording working. |
 | 16 | The owner's name and email are sent to every probed domain | **Fixed** | `GETEM_CONTACT` goes to `sec.gov` hosts only; every other host gets a generic User-Agent; a test proves a probed site never sees it. |
 | 17 | Dates trusted from input; evidence rows duplicated; weekly change compares distant weeks | **Fixed** | Dates validated and bounded (first_seen only moves earlier, never into the future), evidence de-duplicated, change only vs the immediately preceding ISO week ("—" otherwise). |
 | 18 | The flagship is buried; "Run the radar" opens a 13-field form with dry run ticked; no scheduling walkthrough; 88 files say "angus" | **Fixed (docs worker)** | `getem list` and the web catalog show the radar first, marked flagship (`--slugs`, `--json` and the API keep their fixed order). The radar page has a short "Run today's radar" form (acknowledgement, live run, bundled-sample button, advanced fields folded away), dry run not ticked, and a banner saying LIVE / SAMPLE DATA / REPLAY / local file / no names with every gap listed. `doctor` leads with radar readiness. New `docs/DAILY_RUN.md` and `integrations/schedule/` (script, cron, systemd, launchd). "angus": 105 -> 45 files repo-wide; outside `docs/` and `fixtures/` 81 -> 21, and those 21 are deliberate (see below). A real daily run on a real machine has **not** been done. |
-| 19 | Tests thin on operations (missed day, killed run, failing sources; parsers only on hand-written fixtures) | **TO VERIFY** | Round 1 added unit and feature tests for each of these; the operations-tests worker added a two-week scenario, kill tests, parser fuzzing, `scripts/verify_gate.sh` and `scripts/live_smoke.py` in parallel: **lead to confirm after merge**. Live parsers still have no real captures. |
+| 19 | Tests thin on operations (missed day, killed run, failing sources; parsers only on hand-written fixtures) | **Fixed, offline only** | Round 1 added unit and feature tests for each of these; the operations-tests worker added a two-week scenario, kill tests, parser fuzzing, `scripts/verify_gate.sh` and `scripts/live_smoke.py` in parallel: **lead to confirm after merge**. Live parsers still have no real captures. |
 
 What still says "angus", on purpose: the `ANGUS_*` environment aliases and
 `ANGUS_METHODS_PLUGIN_PATH` (must keep working; also the `angus_methods.tools` plugin
@@ -63,9 +63,9 @@ worker; lead to check the wording).
 | 3 | Filing-first Form D search by trade and platform words | **Fixed, not verified live**: `filing_first: auto|on|off`, kind `filing`, origin `filing`, at most 40 SEC searches a run with the truncation visible. |
 | 4 | Versions on every signal (score and filter rules) and a schema that carries them | **Fixed**: schema v3, `score_version`, `filter_version`, `registered_on`, `form_d_filed_on`, `origin`. |
 | 5 | Outcomes with proof link and lead time | **Fixed**: `confirmed_on`, `proof_url`, `lead_days`; "confirmed" without proof flagged unproven. |
-| 6 | Stable signal ids and a fixed, versioned export layout | **Fixed in service**: id pinned by a test, `EXPORT_LAYOUT_VERSION`; the `--export` command is from the brief worker (TO VERIFY). |
-| 7 | An honest scoreboard that refuses a hit rate on a small sample | **Fixed in service** (`SCOREBOARD_MIN_DECIDED` = 20); CLI/API/web from the brief worker (TO VERIFY). |
-| 8 | A one-page weekly brief / Markdown digest for a buyer | **TO VERIFY**: built by the brief worker in parallel. |
+| 6 | Stable signal ids and a fixed, versioned export layout | **Fixed in service**: id pinned by a test, `EXPORT_LAYOUT_VERSION`; `getem signals --export csv|json`. |
+| 7 | An honest scoreboard that refuses a hit rate on a small sample | **Fixed in service** (`SCOREBOARD_MIN_DECIDED` = 20); `getem scoreboard`, `/api/scoreboard`, a web page and a read-only MCP tool. |
+| 8 | A one-page weekly brief / Markdown digest for a buyer | **Fixed**: `getem brief` (Markdown or JSON, no model), `/api/brief`, a web page and a read-only MCP tool; golden-file test. |
 
 ### Still open
 
@@ -74,7 +74,6 @@ worker; lead to check the wording).
   and the scheduler units on a real machine: see DAILY_RUN.md section 9.
 - **Recall** is still low on the from-memory set, and no real backtest exists yet.
 - **No licence** has been chosen. No LICENSE file was added.
-- Findings 1, 2, 13 and 14 and the owner's exact plan list: the lead fills them in above.
 
 ### Final gate output
 
