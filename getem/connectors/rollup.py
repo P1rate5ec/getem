@@ -35,7 +35,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
-from . import ConnectorUnavailable, _now, connector
+from . import ConnectorUnavailable, _now, _title_html, connector
 from ..core.env import PRIVATE_FILE_MODE, flag, getenv, home, make_private_dir, make_private_file
 from ..core.http import HTTPError, cache_dir, probe, request
 
@@ -507,8 +507,8 @@ def looks_parked(snippet: Any, final_url: Any = None) -> bool:
 
 
 def _title(snippet: Any) -> str | None:
-    m = re.search(r"(?is)<title[^>]*>(.*?)</title>", str(snippet or ""))
-    return re.sub(r"\s+", " ", m.group(1)).strip()[:120] or None if m else None
+    title = _title_html(str(snippet or ""))
+    return re.sub(r"\s+", " ", title).strip()[:120] or None if title else None
 
 
 @connector
