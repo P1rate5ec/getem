@@ -33,6 +33,7 @@ from pathlib import Path
 
 import pytest
 
+import getem.connectors as connectors
 import getem.connectors.rollup as rollup
 from getem.connectors import ConnectorUnavailable
 from getem.core.http import HTTPError
@@ -471,6 +472,49 @@ def test_parked_detection_and_title_survive_junk():
     assert rollup._title(page) == "Northstar Roofing Group"
     assert rollup.looks_parked("<p>This domain is for sale!</p>") and rollup.looks_parked("", "https://sedo.com/a")
     assert not rollup.looks_parked(page, "https://northstarroofinggroup.com/")
+
+
+HOSTILE_PAGES = {     # tags opened over and over and never closed, about 1 MB each
+    "open titles": "<title>" * 150_000,
+    "titles without >": "<title" * 170_000,
+    "open scripts": "<script>" * 125_000,
+    "open scripts, one late >": "<script" * 140_000 + ">",
+    "mixed hidden tags": "<script><style><noscript>" * 40_000,
+    "bare <": "<" * 1_000_000,
+}
+
+
+@pytest.mark.parametrize("name", HOSTILE_PAGES)
+def test_a_hostile_page_cannot_stall_the_page_reader(monkeypatch, name):
+    monkeypatch.setattr(connectors, "_allowed", lambda url: True)
+    monkeypatch.setattr(connectors, "request", lambda *a, **k: HOSTILE_PAGES[name])
+    kind, pages = timed(connectors.fetch_pages, ["https://hostile.example/"])
+    assert kind == "ok" and len(pages) == 1
+    assert pages[0]["title"] == "" and len(pages[0]["text"]) <= 15000
+    assert timed(rollup._title, HOSTILE_PAGES[name]) == ("ok", None)
+
+
+def test_page_text_and_title_match_the_plain_patterns():
+    """The linear-time helpers give what the simple (slow on junk) patterns give."""
+    def plain_title(s):
+        m = re.search(r"(?is)<title[^>]*>(.*?)</title>", s)
+        return m.group(1) if m else None
+
+    def plain_drop(s):
+        return re.sub(r"(?is)<(script|style|noscript)[^>]*>.*?</\1>", " ", s)
+
+    def plain_strip(s):
+        s = re.sub(r"(?s)<[^>]+>", " ", plain_drop(s))
+        return re.sub(r"\s+", " ", connectors.html.unescape(s)).strip()
+
+    rnd = random.Random(SEED + 7)
+    bits = ["<title>", "<TITLE lang=en>", "</title>", "</Title>", "<title", "<script>", "<Script src=x>", "</script>",
+            "<style>", "</STYLE>", "<noscript>", "</noscript>", "<script", "<", ">", "<>", "<p>", "</p>", "a", " b\n", "&lt;"]
+    for _ in range(5000):
+        s = "".join(rnd.choice(bits) for _ in range(rnd.randrange(14)))
+        assert connectors._title_html(s) == plain_title(s), s
+        assert connectors._drop_hidden(s) == plain_drop(s), s
+        assert connectors._strip_html(s) == plain_strip(s), s
 
 
 def test_site_status_record_is_well_formed_for_any_probe_answer(monkeypatch):
