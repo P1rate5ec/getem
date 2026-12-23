@@ -86,9 +86,47 @@ def _q(terms: Any) -> str:
     return str(terms or "").strip()
 
 
+# Pages come from strangers, so both helpers below run in linear time. The obvious patterns
+# (r"<title[^>]*>(.*?)</title>" and the like) rescan the rest of the page from every opening
+# tag that is never closed, and a page full of those can stall a run.
+_HIDDEN_OPEN = re.compile(r"<(script|style|noscript)", re.I | re.A)
+
+
+def _title_html(s: str) -> str | None:
+    """What is between the first <title ...> and the next </title>, or None. Only the first
+    opening tag matters: if nothing closes it, nothing closes a later one either."""
+    m = re.search(r"<title", s, re.I)
+    gt = s.find(">", m.end()) if m else -1
+    if gt < 0:
+        return None
+    end = re.compile(r"</title>", re.I).search(s, gt + 1)
+    return s[gt + 1:end.start()] if end else None
+
+
+def _drop_hidden(s: str) -> str:
+    """Replace each <script>, <style> and <noscript> element with a space."""
+    out, pos, unclosed = [], 0, set()
+    m = _HIDDEN_OPEN.search(s)
+    while m:
+        name, after = m.group(1).lower(), m.end()
+        if name not in unclosed:
+            gt = s.find(">", after)
+            if gt < 0:
+                break
+            end = re.compile(f"</{name}>", re.I | re.A).search(s, gt + 1)
+            if end:
+                out += [s[pos:m.start()], " "]
+                pos = after = end.end()
+            else:
+                unclosed.add(name)      # no closing tag from here on: do not look again
+        m = _HIDDEN_OPEN.search(s, after)
+    return "".join(out) + s[pos:]
+
+
 def _strip_html(s: str) -> str:
-    s = re.sub(r"(?is)<(script|style|noscript)[^>]*>.*?</\1>", " ", s or "")
-    s = re.sub(r"(?s)<[^>]+>", " ", s)
+    s = _drop_hidden(s or "")
+    last = s.rfind(">") + 1             # a "<" after the last ">" cannot be a tag
+    s = re.sub(r"<[^>]+>", " ", s[:last]) + s[last:]
     return re.sub(r"\s+", " ", html.unescape(s)).strip()
 
 
@@ -384,8 +422,7 @@ def fetch_pages(urls: Any, max_chars: int = 15000, **_: Any) -> list[dict[str, A
         except HTTPError as e:
             out.append({"source_url": u, "text": "", "note": str(e)[:120], "retrieved_at": _now()})
             continue
-        m = re.search(r"(?is)<title[^>]*>(.*?)</title>", raw)
-        out.append({"source_url": u, "title": _strip_html(m.group(1)) if m else "",
+        out.append({"source_url": u, "title": _strip_html(_title_html(raw) or ""),
                     "text": _strip_html(raw)[:max_chars], "retrieved_at": _now()})
     if not out:
         raise ConnectorUnavailable("no http(s) URLs given")
