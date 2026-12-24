@@ -411,7 +411,7 @@ class Handler(BaseHTTPRequestHandler):
     def _signals(self, q: dict[str, str]) -> None:
         filters = {"q": q.get("q") or None, "trade": q.get("trade") or None,
                    "min_score": q.get("min_score") or None, "outcome": q.get("outcome") or None,
-                   "limit": q.get("limit") or 50}
+                   "limit": q.get("limit") or 50, "include_people": _flag_arg(q, "people")}
         method = q.get("method") or None
         fmt = (q.get("format") or "json").lower()
         if fmt == "csv":
@@ -440,10 +440,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def _signals_export(self, q: dict[str, str]) -> None:
         """GET /api/signals/export?format=json|csv plus the /api/signals filters: the fixed,
-        versioned export layout (up to 1000 signals)."""
+        versioned export layout (up to 1000 signals). people=1 adds the names of people listed
+        in Form D filings, which are left out by default."""
         filters = {"q": q.get("q") or None, "trade": q.get("trade") or None,
                    "min_score": q.get("min_score") or None, "outcome": q.get("outcome") or None,
-                   "limit": q.get("limit") or 1000}
+                   "limit": q.get("limit") or 1000, "include_people": _flag_arg(q, "people")}
         method = q.get("method") or None
         fmt = (q.get("format") or "json").lower()
         if fmt == "csv":
