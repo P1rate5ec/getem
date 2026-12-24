@@ -24,6 +24,7 @@ DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 MAX_FILE_BYTES = 60 * 1024 * 1024
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 _FEED_KEY = "_rollup_feed_domains"   # private context slot: the full name list is not put in the report
+_FILTER_KEY = "_rollup_filter_result"  # private context slot: a live feed is filtered once, while it is archived
 _NEAR_KEY = "_rollup_near_misses"    # private context slot: near misses are printed once, by the radar step
 
 
@@ -285,7 +286,9 @@ class PeRollupRadarTool(Tool):
                                      "this day cannot be replayed later.")
                     try:
                         from .. import radar_ops
-                        radar_ops.keep_near_misses(rec["feed_date"], rec["domains"], ctx.get("trades"), ctx.get("suffixes"))
+                        trades, suffixes = ctx.get("trades"), ctx.get("suffixes")
+                        ctx[_FILTER_KEY] = R.filter_domains(rec["domains"], trades, suffixes)
+                        radar_ops.keep_near_misses(rec["feed_date"], ctx[_FILTER_KEY], custom_filter=bool(trades or suffixes))
                     except Exception as e:  # the scan still runs; the missing file is said out loud
                         out["archived"] = False
                         notes.append(f"NEAR MISSES NOT ARCHIVED ({type(e).__name__}: {str(e)[:160]}).")
@@ -339,7 +342,8 @@ class PeRollupRadarTool(Tool):
     # -- step 2: filter ------------------------------------------------------------------------
     def analyze_candidates(self, ctx: dict[str, Any]) -> dict[str, Any]:
         feed = ctx.get("feed") or {}
-        res = R.filter_domains(ctx.get(_FEED_KEY) or [], ctx.get("trades"), ctx.get("suffixes"))
+        # a live feed was already filtered in the feed step; every other source is filtered here
+        res = ctx.pop(_FILTER_KEY, None) or R.filter_domains(ctx.get(_FEED_KEY) or [], ctx.get("trades"), ctx.get("suffixes"))
         ctx[_NEAR_KEY] = res["near_misses"]
         rows = [{"domain": c["domain"], "trade": c["trade"], "keyword": c["keyword"], "suffix": c["suffix"],
                  "name": c["name"], "initials": c["initials"], "why_flagged": c["reason"], "words": c["words"],
