@@ -21,7 +21,7 @@ from .methods import _rollup as R
 
 SLUG = "pe-rollup-radar"
 FILING_SCORE_VERSION = "filing-1"
-FILING_FILTER_VERSION = "filing-1"
+FILING_FILTER_VERSION = "filing-2"
 
 # Words that make a trade name read like a platform. The domain filter's suffix words,
 # plus one that shows up in filer names but rarely in domain names.
@@ -52,6 +52,15 @@ EXCLUDE_PAIRS: dict[tuple[str, str], str] = {
     ("real", "estate"): "real estate vehicle", ("opportunity", "zone"): "real estate vehicle",
     ("special", "purpose"): "fund or investment vehicle", ("a", "series"): "fund or investment vehicle",
 }
+# Fund-sounding words that private-equity sponsors also put on one platform's own holding and
+# co-investment vehicles ('Apex Roofing Group Investors, LP', '... Aggregator, LLC'). After a
+# complete brand (trade word, then platform word) they do not exclude a filer; anywhere else,
+# or next to any other excluded word ('fund', 'master', 'reit' ...), the name is still left out.
+PLATFORM_VEHICLE_WORDS: frozenset[str] = frozenset((
+    "investors", "investor", "aggregator", "blocker", "coinvest", "coinvestment", "series"))
+PLATFORM_VEHICLE_PAIRS: frozenset[tuple[str, str]] = frozenset((("co", "invest"), ("co", "investment")))
+# Industry boxes such a vehicle normally ticks, so they do not rule it out.
+PLATFORM_VEHICLE_INDUSTRIES: tuple[str, ...] = ("pooled investment fund", "investing")
 # Form D industry groups (the filer's own tick box) that are not operating companies.
 EXCLUDE_INDUSTRIES: tuple[str, ...] = ("pooled investment fund", "reits and finance", "other real estate",
                                        "investing", "commercial banking", "investment banking", "insurance",
@@ -140,14 +149,15 @@ def classify_filer(entity: Any, trades: Any = None, suffixes: Any = None) -> dic
     """Does this Form D filer's name read like a roll-up operating company?
 
     status 'kept': a trade keyword, as whole words, followed later in the name by a
-    platform word, and none of the excluded words. 'excluded': it has the trade and the
+    platform word, and none of the excluded words. A sponsor's vehicle for one platform
+    ('Apex Roofing Group Investors, LP') is kept too, with its word in 'vehicle'. 'excluded': it has the trade and the
     platform word but also a word that marks a fund, a real estate vehicle, a crypto
     issuer and so on (reason says which). 'ignored': no trade or no platform word (reason
     says which). Legal forms and series numbers (LLC, LP, Inc, I, II) are ignored."""
     toks = R.entity_tokens(entity)
     out: dict[str, Any] = {"entity": str(entity or "")[:200], "status": "ignored", "reason_code": None,
                            "reason": "", "trade": None, "keyword": None, "platform_word": None,
-                           "name": None, "words": [], "initials": None}
+                           "name": None, "words": [], "initials": None, "vehicle": None}
     if not toks:
         out.update(reason_code="no_name", reason="the filing has no filer name")
         return out
@@ -167,10 +177,15 @@ def classify_filer(entity: Any, trades: Any = None, suffixes: Any = None) -> dic
         return out
     pi, pword = after[0]
     out["platform_word"] = pword
-    why = next((EXCLUDE_WORDS[t] for t in toks if t in EXCLUDE_WORDS), None)
-    bad = next((t for t in toks if t in EXCLUDE_WORDS), None)
+    # words after the whole brand that name the platform's own vehicle are not a reason to exclude
+    vehicle = next((t for t in toks[pi + 1:] if t in PLATFORM_VEHICLE_WORDS), None) or next(
+        (" ".join(p) for p in zip(toks[pi + 1:], toks[pi + 2:]) if p in PLATFORM_VEHICLE_PAIRS), None)
+    bad = next((t for i, t in enumerate(toks) if t in EXCLUDE_WORDS
+                and not (i > pi and t in PLATFORM_VEHICLE_WORDS)), None)
+    why = EXCLUDE_WORDS[bad] if bad else None
     if why is None:
-        pair = next(((a, b) for a, b in zip(toks, toks[1:]) if (a, b) in EXCLUDE_PAIRS), None)
+        pair = next(((a, b) for i, (a, b) in enumerate(zip(toks, toks[1:])) if (a, b) in EXCLUDE_PAIRS
+                     and not (i > pi and (a, b) in PLATFORM_VEHICLE_PAIRS)), None)
         if pair:
             why, bad = EXCLUDE_PAIRS[pair], " ".join(pair)
     if why is None and any(w in "".join(toks) for w in R.SPAM_WORDS):
@@ -181,17 +196,21 @@ def classify_filer(entity: Any, trades: Any = None, suffixes: Any = None) -> dic
         return out
     # the brand: everything up to and including the platform word, without a leading "the"
     brand = toks[1 if toks[0] == "the" and pi > 0 else 0:pi + 1]
-    out.update(status="kept", reason_code=None, words=brand,
+    out.update(status="kept", reason_code=None, words=brand, vehicle=vehicle,
                name=" ".join("HVAC" if w == "hvac" else w.upper() if len(w) <= 2 and w.isalpha() and w not in ("of", "in", "at", "to")
                              else w.capitalize() for w in brand),
                initials="".join(w[0] for w in brand if w[0].isalpha()).upper(),
-               reason=f"trade word '{kw}' ({label}) followed by '{pword}' in the filer's name")
+               reason=f"trade word '{kw}' ({label}) followed by '{pword}' in the filer's name"
+                      + (f"; '{vehicle}' marks a sponsor's vehicle for this one platform" if vehicle else ""))
     return out
 
 
-def industry_exclusion(industry: Any) -> str | None:
-    """Why the filer's own industry tick box rules it out, or None."""
+def industry_exclusion(industry: Any, vehicle: Any = None) -> str | None:
+    """Why the filer's own industry tick box rules it out, or None. A platform's own vehicle
+    (classify_filer's 'vehicle') may tick a fund box: that is what such a vehicle is."""
     ind = " ".join(str(industry or "").lower().split())
+    if vehicle and ind in PLATFORM_VEHICLE_INDUSTRIES:
+        return None
     return f"the filing's industry group is '{industry}'" if ind and ind in EXCLUDE_INDUSTRIES else None
 
 
@@ -344,7 +363,7 @@ def screen_filings(filings: list[dict[str, Any]], trades: Any = None, suffixes: 
             continue
         row = by_key.get(key)
         if row is None:
-            by_key[key] = {**f, **{k: c[k] for k in ("trade", "keyword", "platform_word", "name", "words", "initials", "reason")},
+            by_key[key] = {**f, **{k: c[k] for k in ("trade", "keyword", "platform_word", "name", "words", "initials", "vehicle", "reason")},
                            "first_filed": f.get("filed"), "forms": [f.get("form")], "filings": [f]}
         else:  # a later filing by the same filer: keep the earliest as the anchor, remember the latest
             row["forms"].append(f.get("form"))
@@ -364,7 +383,7 @@ def apply_details(row: dict[str, Any], detail: dict[str, Any] | None) -> str | N
               "fund_type", "is_amendment", "date_of_first_sale", "related_persons"):
         row[k] = detail.get(k)
     row["details_read"] = True
-    return industry_exclusion(detail.get("industry_group"))
+    return industry_exclusion(detail.get("industry_group"), row.get("vehicle"))
 
 
 # -- re-check stored signals for a Form D filed later ---------------------------------------------
