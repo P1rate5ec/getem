@@ -235,12 +235,47 @@ def test_not_checked_and_checked_negative_do_not_score_the_same():
     unchecked, r1 = R.score_candidate(CAND, {"form_d_note": "not checked (offline)"}, "2026-12-17")
     negative, r2 = R.score_candidate(CAND, {"form_d_note": "no Form D in the last 12 months matched \"GGG I LLC\""},
                                      "2026-12-17")
-    assert unchecked == R.BASE_POINTS and negative == unchecked - 1
+    assert unchecked == R.BASE_POINTS == negative         # looking and finding nothing is not worse than not looking
     assert by_factor(r1)["form_d"]["points"] == 0 and "not checked" in by_factor(r1)["form_d"]["detail"]
-    assert by_factor(r2)["form_d"]["points"] == R.POINTS["form_d_none"] == -1
+    assert by_factor(r2)["form_d"]["points"] == 0 and by_factor(r2)["form_d"]["checked"] is True
     assert by_factor(r2)["form_d"]["detail"].startswith("checked:")
+    # the two are told apart by the coverage, not by the score
+    assert R.evidence_coverage(r1) == {"checked": 0, "of": 4, "not_checked": ["registration", "site", "certificate", "form_d"]}
+    assert R.evidence_coverage(r2) == {"checked": 1, "of": 4, "not_checked": ["registration", "site", "certificate"]}
     gone, r3 = R.score_candidate(CAND, {"rdap": {"found": False}}, "2026-12-17")
     assert gone == unchecked - 1 and by_factor(r3)["registration"]["points"] == -1
+
+
+def test_no_form_d_costs_a_point_only_for_a_name_known_to_be_older():
+    def pts(registered):
+        rdap = {"found": True, "registered": registered, "registrar": "GoDaddy.com, LLC"} if registered else None
+        _, rs = R.score_candidate(CAND, {"rdap": rdap, "form_d_note": "no Form D matched"}, "2026-12-17")
+        return by_factor(rs)["form_d"]["points"]
+    assert pts("2026-12-16") == pts("2026-11-17") == pts(None) == 0      # up to 30 days old, or age unknown
+    assert pts("2026-11-16") == pts("2020-01-01") == R.POINTS["form_d_none"] == -1
+    # the audit's example: guildgaragegroup.com the day after it was registered, everything checked
+    score, rs = R.score_candidate(CAND, {"rdap": {"found": True, "registered": "2023-07-09", "registrar": "GoDaddy.com, LLC"},
+                                         "site": {"status": None}, "cert": {"certificates": 0},
+                                         "form_d_note": "no Form D matched"}, "2023-07-10")
+    assert score == R.BASE_POINTS and R.evidence_coverage(rs)["checked"] == 4
+
+
+def test_check_limit_spends_its_lookups_on_the_most_platform_shaped_names(monkeypatch):
+    import getem.connectors as con
+    asked = []
+
+    def fake(name, params, _):
+        asked.append(params["domain"] if "domain" in params else name)
+        return [], None
+    monkeypatch.setattr(con, "run_connector", fake)
+    names = ["smithdentalgroup.com", "texasroofinggroup.com", "southernveterinarypartners.com", "peakdentalpartners.com"]
+    res = run_tool(registry.get(SLUG), {"acknowledge_not_advice": True, "feed_date": "2026-12-17", "domains": names,
+                                        "check_limit": 2, "filing_first": "off"}, MockProvider(), RunOptions(offline=False))
+    looked_up = {d for d in asked if d.endswith(".com")}
+    assert looked_up == {"southernveterinarypartners.com", "peakdentalpartners.com"}
+    out = {s.name: s.output for s in res.steps}
+    assert [r["domain"] for r in out["evidence"]["records"]] == names          # the report keeps the feed's order
+    assert all("over check_limit" in r["site_note"] for r in out["evidence"]["records"][:2])
 
 
 def test_a_new_registration_earns_nothing():

@@ -147,9 +147,9 @@ def test_live_lookup_rejects_collisions_and_says_why(monkeypatch, no_sleep):
     assert "'fund'" in rec["form_d_rejected"][0]["why_not"]
     sig, = steps(res)["radar"].output["signals"]
     # the search ran and nothing matched once the collision was rejected: a checked negative
-    # (score table 2026.12.19-2: form_d_none), never a match
+    # worth no points either way (the name's age is not known here), never a match
     fd = by_factor(sig["reasons"])["form_d"]
-    assert fd["points"] == R.POINTS["form_d_none"] and fd["detail"].startswith("checked: no Form D")
+    assert fd["points"] == 0 and fd["detail"].startswith("checked: no Form D")
     assert fd["checked"] is True and "form_d_amount" not in by_factor(sig["reasons"])
 
 
@@ -175,8 +175,8 @@ def test_replay_of_an_old_day_does_not_count_a_filing_made_after_it():
     f = by_factor(sig["reasons"])
     # as of the feed day there was no Form D: scored like a live run on that day would have
     # scored it (checked, none found), never with the later filing's points
-    assert f["form_d"]["points"] == R.POINTS["form_d_none"] and "form_d_amount" not in f
-    assert sig["score"] == R.BASE_POINTS + R.POINTS["form_d_none"]
+    assert f["form_d"]["points"] == 0 and f["form_d"]["checked"] and "form_d_amount" not in f
+    assert sig["score"] == R.BASE_POINTS
     assert "filed later" in f["form_d"]["detail"]
     later = next(e for e in sig["evidence"] if e["fact"] == "form_d_filed_later")
     assert later["data"]["days_after"] == 20 and later["data"]["match_kind"] == "full_name"

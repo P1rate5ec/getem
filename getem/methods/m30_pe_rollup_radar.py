@@ -96,7 +96,7 @@ class PeRollupRadarTool(Tool):
             InputField('pe_signals', type='list', description='Private-equity or investment-banking background signals you found yourself: [{domain, note, source_url}]. Counted only when supplied here.',
                        required=False, default=[], role='corpus',
                        item_schema={'domain': 'str', 'note': 'str', 'source_url?': 'str'}),
-            InputField('check_limit', type='int', description='Most flagged names to look up live per run (0 = no live lookups).',
+            InputField('check_limit', type='int', description='Most flagged names to look up live per run, the most platform-shaped first (0 = no live lookups).',
                        required=False, default=25),
             InputField('min_score', type='int', description='Only publish signals at or above this score (1-10).',
                        required=False, default=1),
@@ -396,9 +396,13 @@ class PeRollupRadarTool(Tool):
                 return None, note
             return None, broken[name]
 
+        # the live look-ups go to the most platform-shaped names first (feed order within a
+        # tie), so check_limit cuts off the weakest names and not whichever came last in the feed
+        order = sorted(range(len(cands)), key=lambda i: -(cands[i].get("shape_points") or 0))
+        rank = {i: n for n, i in enumerate(order)}
         records = []
-        for n, c in enumerate(cands):
-            d = c["domain"]
+        for i, c in enumerate(cands):
+            n, d = rank[i], c["domain"]
             rec: dict[str, Any] = {"domain": d, "rdap": None, "rdap_note": "", "site": None, "site_note": "",
                                    "cert": None, "cert_note": "", "form_d": [], "form_d_note": "", "form_d_later": [],
                                    "pe_signals": []}
@@ -705,12 +709,14 @@ class PeRollupRadarTool(Tool):
                                "none found" if str(enr.get("form_d_note") or "").startswith("no Form D") else "not checked"),
                     "pe_signals": len(enr.get("pe_signals") or []),
                 },
+                "coverage": R.evidence_coverage(reasons),   # how much was checked; never part of the score
                 **self._form_d_fields(filings, later),
                 # after form_d_filed_on, so the report's ten-column signals table shows the dates first
                 "score_version": R.SCORE_VERSION, "filter_version": R.FILTER_VERSION,
                 "reasons": reasons, "evidence": evidence,
             })
-        signals.sort(key=lambda s: (-s["score"], s["key"]))
+        # same score: the name with more checked evidence first
+        signals.sort(key=lambda s: (-s["score"], -s["coverage"]["checked"], s["key"]))
         trade_counts: dict[str, int] = {}
         for s in signals:
             trade_counts[s["trade"]] = trade_counts.get(s["trade"], 0) + 1
@@ -721,7 +727,8 @@ class PeRollupRadarTool(Tool):
                 "near_misses": ctx.get(_NEAR_KEY) or [], "near_miss_total": cand.get("near_miss_total", 0),
                 "near_miss_counts": cand.get("near_miss_counts") or {},
                 "score_rule": (f"score = clamp(sum of points, 1, 10); base {R.BASE_POINTS} for a trade + suffix match, "
-                               f"name shape +/-{R.SHAPE_CAP}, not checked = 0, checked and negative = points off; "
+                               f"name shape +/-{R.SHAPE_CAP}, not checked = 0, checked and negative = points off "
+                               f"(no Form D costs points only for a name older than {R.RECENT_DAYS} days); "
                                f"top band {R.TOP_BAND}-10"),
                 "score_version": R.SCORE_VERSION, "filter_version": R.FILTER_VERSION}
 
@@ -731,6 +738,7 @@ class PeRollupRadarTool(Tool):
         if radar.get("feed_status") not in ("ok", "degraded"):
             return {}   # no feed: the summary step is skipped instead of letting a model guess
         rows = [{"domain": s["key"], "trade": s["trade"], "score": s["score"],
+                 "sources_checked": f"{s['coverage']['checked']} of {s['coverage']['of']}",
                  "shape": (s.get("checks") or {}).get("name_shape"),
                  "registered": (s.get("checks") or {}).get("registered"),
                  "site": (s.get("checks") or {}).get("site"), "form_d": (s.get("checks") or {}).get("form_d"),

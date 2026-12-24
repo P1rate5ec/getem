@@ -531,7 +531,7 @@ def test_online_run_uses_connectors_and_degrades(monkeypatch, no_sleep):
     def fake(url, **kw):
         urls.append(url)
         if "whoisds.com" in url:
-            return nrd_zip("fremontelectriciangroup.com\nsunsetpoolpartners.com\nfoo.xyz\n")
+            return nrd_zip("smithdentalgroup.com\nfremontelectriciangroup.com\nfoo.xyz\n")
         if "rdap.verisign.com" in url:
             return fixture_json("rdap-fremontelectriciangroup.json")
         if "certspotter" in url:
@@ -563,10 +563,12 @@ def test_online_run_uses_connectors_and_degrades(monkeypatch, no_sleep):
     assert by_fact["form_d"]["source"] == "edgar_form_d" and by_fact["form_d"]["data"]["amount"] == 25_000_000
     assert "certificates" not in by_fact                                   # a failed lookup leaves no fake evidence
     assert all(e["source_url"] and e["retrieved_at"] for e in top["evidence"])
-    # the second name is over check_limit: scored on the name alone, and the reasons say why
-    assert second["key"] == "sunsetpoolpartners.com" and second["score"] == 4      # 3 + 1 for 'partners'
+    # the more shop-shaped name is over check_limit, though it came first in the feed: scored on
+    # the name alone, and the reasons say why
+    assert second["key"] == "smithdentalgroup.com" and second["score"] == 1        # 3 - 2 for the shop shape
+    assert second["coverage"]["checked"] == 0 and top["coverage"]["not_checked"] == ["certificate"]
     assert all("over check_limit" in r["detail"] for r in second["reasons"] if r["factor"] in ("registration", "site", "form_d"))
-    assert not any("sunsetpool" in u for u in urls)
+    assert not any("smithdental" in u for u in urls)
 
 
 def test_auto_source_falls_back_to_the_file_when_the_feed_fails(monkeypatch):
