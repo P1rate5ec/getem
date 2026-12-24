@@ -31,7 +31,7 @@ from typing import Any
 # whenever getem/data/rollup_keywords.json or the matching rules in this file change what is
 # flagged or how a name is shaped; tests/test_signal_quality.py pins a fingerprint of the
 # keyword file so an unversioned edit fails the tests. Format: YYYY.MM.DD-n.
-SCORE_VERSION = "2026.12.19-2"
+SCORE_VERSION = "2026.12.24-1"
 FILTER_VERSION = "2026.12.19-2"
 
 KEYWORDS_FILE = Path(__file__).resolve().parents[1] / "data" / "rollup_keywords.json"
@@ -120,7 +120,8 @@ def _show(word: str) -> str:
 # -- score table: factor -> points (all whole numbers, so rounding never surprises) --------
 # Rule: evidence that was not checked scores 0 and says "not checked"; evidence that was
 # checked and speaks against a roll-up takes points off; the normal state of any brand-new
-# name (registered days ago, no site yet, no certificate yet) is no information and scores 0.
+# name (registered days ago, no site yet, no certificate yet, no Form D yet) is no information
+# and scores 0. How much was checked is reported apart from the score (evidence_coverage).
 BASE_POINTS = 3
 POINTS: dict[str, int] = {
     "platform_shape": 1,          # per platform cue in the name (strong suffix, national scope, platform phrase)
@@ -134,7 +135,7 @@ POINTS: dict[str, int] = {
     "certificate_issued": 1,      # a TLS certificate exists (only when the site is not already live)
     "form_d_name": 3,             # a Form D in the last 12 months by an entity with the full name
     "form_d_initials": 1,         # ... or only its initials (initials collide; never lifts a name into the top band)
-    "form_d_none": -1,            # Form D search ran and found nothing in the last 12 months
+    "form_d_none": -1,            # Form D search ran and found nothing, for a name RDAP shows is older than RECENT_DAYS
     "form_d_large": 1,            # a full-name filing's offering is FORM_D_LARGE_USD or more
     "pe_signals": 2,              # PE/IB background signals, only when supplied by the user
 }
@@ -879,7 +880,14 @@ def score_candidate(cand: dict[str, Any], enr: dict[str, Any], feed_date: str | 
     note = str(enr.get("form_d_note") or "")
     if not filings:
         if note.startswith("no Form D"):   # the search ran and came back empty
-            reasons.append(_reason("form_d", POINTS["form_d_none"], f"checked: {note}", True))
+            # a Form D is often filed months after the name is registered, so an empty search says
+            # something only about a name known to be older; a new or undated name loses nothing
+            reg = parse_day(rdap.get("registered")) if rdap else None
+            if reg and day and (day - reg).days > RECENT_DAYS:
+                reasons.append(_reason("form_d", POINTS["form_d_none"], f"checked: {note}", True))
+            else:
+                reasons.append(_reason("form_d", 0, f"checked: {note} (normal for a new name: the filing often "
+                                                    "comes months later, no points either way)", True))
         else:
             reasons.append(_reason("form_d", 0, note or "not checked", False))
     elif not recent:
@@ -922,6 +930,18 @@ def score_candidate(cand: dict[str, Any], enr: dict[str, Any], feed_date: str | 
                                                      f"cannot lift a name into the top band ({TOP_BAND}-10) on its own", True))
         total -= cut
     return max(1, min(10, int(round(total)))), reasons
+
+
+COVERAGE_FACTORS: tuple[str, ...] = ("registration", "site", "certificate", "form_d")
+
+
+def evidence_coverage(reasons: list[dict[str, Any]]) -> dict[str, Any]:
+    """How complete the evidence behind a score is: which of the four public sources (RDAP,
+    website, certificates, Form D) were really checked. Kept apart from the score, so a name
+    nobody looked at cannot pass for one that was looked at and came back clean."""
+    checked = {r.get("factor") for r in reasons if r.get("checked")}
+    return {"checked": sum(f in checked for f in COVERAGE_FACTORS), "of": len(COVERAGE_FACTORS),
+            "not_checked": [f for f in COVERAGE_FACTORS if f not in checked]}
 
 
 def score_band(score: int) -> str:

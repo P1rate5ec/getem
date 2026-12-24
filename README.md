@@ -64,12 +64,13 @@ What one day's run does:
    count only at word boundaries; known collisions (Groupon, Glassdoor, ...) are stopped.
    Every near miss is kept with its reason. Names that look like one shop ("Smith Dental
    Group") stay on the list with a low score and say so.
-3. **Check** up to 25 flagged names a day (`check_limit`): RDAP (registration date and
+3. **Check** up to 25 flagged names a day (`check_limit`, the most platform-shaped first): RDAP (registration date and
    registrar only, never a person), the website (live, parked), certificate logs, SEC Form D
    by full name or initials. Plus a **filing-first** search of recent Form D filings by trade
    and platform words (`filing_first: auto|on|off`; auto = live runs with `GETEM_CONTACT` set).
 4. **Score** 1-10 in code. Every point has a reason; anything not checked scores 0 and
-   says "not checked"; checked evidence against a roll-up takes points off.
+   says "not checked"; checked evidence against a roll-up takes points off. How many of the
+   four public sources were checked is shown next to the score as `coverage`.
 
 | Factor | Points |
 |---|---|
@@ -81,12 +82,12 @@ What one day's run does:
 | Site is live (HTTP 200-399) / is a parking or for-sale page | +1 / -1 |
 | A TLS certificate is issued and the site is not already counted as live | +1 |
 | Form D in the last 12 months matched by the full name / by initials only | +3 / +1 |
-| Form D search ran and found nothing in the last 12 months | -1 |
+| Form D search ran and found nothing in the last 12 months, for a name registered more than 30 days before the feed date (a newer or undated name: 0) | -1 |
 | A full-name Form D offering is $10,000,000 or more | +1 |
 | PE or investment-banking signals **you** supplied as `pe_signals` | +2 |
 
 An initials-only Form D match can never lift a name into the top band (8-10) on its own.
-Each signal carries `score_version` and `filter_version` (both `2026.12.19-2` now), so a
+Each signal carries `score_version` and `filter_version` (set in `_rollup.py`), so a
 scoreboard never mixes rule sets. The full rules are in
 [skills/pe-rollup-radar/SKILL.md](skills/pe-rollup-radar/SKILL.md); the keyword lists are in
 `getem/data/rollup_keywords.json`. `python3 scripts/rollup_eval.py` prints recall and false
