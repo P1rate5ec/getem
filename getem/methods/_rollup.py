@@ -2,8 +2,8 @@
 
 The filter keeps .com names that pair a local trade keyword with a suffix word (group,
 partners, holdings, alliance, brands, ...) at the end of the name, or that end in a generic
-platform phrase ("home services", "service partners"). Keywords count only at a word
-boundary, never inside a longer word or a well-known brand. Spam patterns are dropped and
+platform phrase ("home services", "service partners"). A keyword must be followed by a known
+word or the end of the name, and never counts inside a listed longer word or well-known brand. Spam patterns are dropped and
 every near miss is explained. Each flagged name also gets a transparent "name shape":
 platform-shaped (strong suffix, national scope, generic platform phrase) or shop-shaped
 (a surname, first name or city in front of the trade, "<Name> Dental Group"). Shop-shaped
@@ -32,7 +32,7 @@ from typing import Any
 # flagged or how a name is shaped; tests/test_signal_quality.py pins a fingerprint of the
 # keyword file so an unversioned edit fails the tests. Format: YYYY.MM.DD-n.
 SCORE_VERSION = "2026.12.19-2"
-FILTER_VERSION = "2026.12.19-2"
+FILTER_VERSION = "2026.12.24-2"
 
 KEYWORDS_FILE = Path(__file__).resolve().parents[1] / "data" / "rollup_keywords.json"
 _DATA: dict[str, Any] = json.loads(KEYWORDS_FILE.read_text(encoding="utf-8"))
@@ -95,7 +95,6 @@ NEAR_MISS_ORDER = ("spam", "not_com", "finance_name", "suffix_before_trade", "ke
                    "no_trade", "no_suffix")
 NEAR_MISS_LIMIT = 40
 SERVICES_LABEL = "multi-trade services"
-LONG_KEYWORD = 8   # keywords this long are distinctive: they need no known word right after them
 
 
 def _display_map() -> dict[str, str]:
@@ -281,9 +280,12 @@ def find_suffixes(flat: str, suffixes: tuple[str, ...], ends: set[int] | None = 
 def find_trades(flat: str, starts: set[int], ends: set[int], keywords: list[tuple[str, str]],
                 suffixes: tuple[str, ...]) -> tuple[list[dict[str, Any]], list[str]]:
     """Trade hits (longest keywords first, no overlaps) and the reasons hits were rejected.
-    A keyword counts only when it is not part of a longer word or brand; a keyword shorter
-    than LONG_KEYWORD letters must also be followed by another known word (a suffix, a
-    follower, another trade) or end the name, so 'pool' in 'pooltable' does not count."""
+    A keyword counts only when it is not part of a longer word or brand. Right side: it must
+    end the name or a hyphen-separated part, or be followed by another known word (a suffix, a
+    follower, another trade), so 'pool' in 'pooltable' does not count. Left side: the text in
+    front is usually a brand no word list can hold ('guild|garage'), so any brand is allowed
+    and the known longer words are listed instead (NOT_INSIDE, COLLISIONS: 'electric' in
+    'hydroelectric'); EDGE_ONLY keywords must start the name or a hyphen-separated part."""
     hits: list[dict[str, Any]] = []
     rejected: list[str] = []
     taken: list[tuple[int, int]] = []
@@ -308,7 +310,7 @@ def find_trades(flat: str, starts: set[int], ends: set[int], keywords: list[tupl
                 continue
             if flat.startswith("s", end) and not kw.endswith("s") and _right_ok(flat, end + 1, ends, boundary):
                 end += 1  # plural: "plumbers alliance"
-            elif len(kw) < LONG_KEYWORD and not _right_ok(flat, end, ends, boundary):
+            elif not _right_ok(flat, end, ends, boundary):
                 rejected.append(f"'{kw}' runs straight into '{flat[end:end + 8]}', so it is part of a longer word, not a trade")
                 taken.append((i, end))
                 continue
@@ -546,7 +548,7 @@ def classify(domain: str, keywords: list[tuple[str, str]] | None = None,
                     f"'{raw_sfx[0][2]}' comes before the trade word '{primary['keyword']}', which reads like a "
                     f"one-shop name (for example 'Alliance Roofing'), not a group")
     if sfx and (rejected or svc_rejected):
-        return near("keyword_inside_word", f"has '{sfx[-1][2]}' but no trade: {(rejected or [svc_rejected])[0]}")
+        return near("keyword_inside_word", f"has '{sfx[-1][2]}' but no trade: {svc_rejected or rejected[0]}")
     if hits:
         fin = next((w for w in FINANCE_WORDS if w in flat), None)
         extra = (f"; it has the finance word '{fin}', which is not on the suffix list "
