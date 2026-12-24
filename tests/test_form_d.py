@@ -330,6 +330,37 @@ def test_filing_first_run_publishes_filing_signals(monkeypatch, no_sleep):
     assert "filings" in md and "Apex Roofing Partners Holdings" in md
 
 
+def test_find_domains_reads_the_archive_the_daily_run_really_writes(monkeypatch, no_sleep):
+    """archive_day() keeps <date>.txt.gz: the filing-first search must find names in it."""
+    rollup.archive_day("2026-12-11", ["bar.com", "apexroofingpartners.com"])
+    rollup.archive_day("2026-12-12", ["foo.com", "apexroofingpartners.com"])
+    rollup.archive_day("2026-12-19", ["granite-plumbing-group.com"])
+    folder = rollup.feed_archive_dir()
+    assert not list(folder.glob("*.txt")) and len(list(folder.glob("*.txt.gz"))) == 3
+    wanted = {"apex": ["apex", "roofing", "partners"], "granite": ["granite", "plumbing", "group"]}
+    found, info = F.find_domains(wanted, date(2026, 12, 17))
+    assert found == {"apex": {"domain": "apexroofingpartners.com", "feed_date": "2026-12-11"}}   # first sighting
+    assert (info["days_searched"], info["first_day"], info["last_day"], info["note"]) == (2, "2026-12-11", "2026-12-12", "")
+    assert F.find_domains(wanted, date(2026, 12, 19))[0]["granite"]["domain"] == "granite-plumbing-group.com"
+    # an unreadable day is not reported as searched
+    (folder / "2026-12-11.txt.gz").write_bytes(b"not gzip")
+    found, info = F.find_domains(wanted, date(2026, 12, 17))
+    assert found["apex"]["feed_date"] == "2026-12-12" and info["days_searched"] == 1
+    (folder / "2026-12-12.txt.gz").write_bytes(b"not gzip")
+    found, info = F.find_domains(wanted, date(2026, 12, 17))
+    assert not found and info["days_searched"] == 0 and "could be read" in info["note"]
+    # end to end: the match is worth its two points and lifts the filing into the top band
+    rollup.archive_day("2026-12-12", ["foo.com", "apexroofingpartners.com"])
+    monkeypatch.setenv("GETEM_CONTACT", CONTACT)
+    monkeypatch.setattr(rollup, "request", _filing_first_fake([]))
+    res = run_tool(registry.get(SLUG), {"acknowledge_not_advice": True, "domains": ["fremontelectriciangroup.com"],
+                                        "feed_date": "2026-12-17", "check_limit": 0, "filing_first": "on"},
+                   MockProvider(), RunOptions(offline=False))
+    sig = next(s for s in steps(res)["filings"].output["signals"] if s["key"] == "cik:0009990001")
+    assert sig["domain"] == "apexroofingpartners.com" and by_factor(sig["reasons"])["domain"]["points"] == 2
+    assert sig["score"] == 8 == R.TOP_BAND
+
+
 def test_filing_first_signals_are_stored(monkeypatch, no_sleep):
     monkeypatch.setenv("GETEM_CONTACT", CONTACT)
     monkeypatch.setattr(rollup, "request", _filing_first_fake([]))
