@@ -139,12 +139,12 @@ def test_new_signal_fields_are_stored_for_domain_and_filing_signals(monkeypatch,
     assert dom["registered_on"] == "2026-12-10" and dom["form_d_filed_on"] == "2026-11-20"
     fil = stored_row("cik:0009990001")
     assert (fil["kind"], fil["origin"]) == ("filing", "filing")
-    assert (fil["score_version"], fil["filter_version"]) == (F.FILING_SCORE_VERSION, F.FILING_FILTER_VERSION) == ("filing-1", "filing-1")
+    assert (fil["score_version"], fil["filter_version"]) == (F.FILING_SCORE_VERSION, F.FILING_FILTER_VERSION) == ("filing-1", "filing-2")
     assert fil["form_d_filed_on"] == "2026-12-10" and fil["registered_on"] is None
     # the scoreboard never pools the two kinds
     groups = service.scoreboard()["data"]["by_version"]
     assert {(g["origin"], g["score_version"], g["total"]) for g in groups} == {("domain", R.SCORE_VERSION, 1),
-                                                                               ("filing", "filing-1", 1)}
+                                                                               ("filing", "filing-1", 2)}
 
 
 # -- 4. the report keeps the signals table when a Form D matched -----------------------------------------

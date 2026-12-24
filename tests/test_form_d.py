@@ -240,7 +240,19 @@ def test_filing_queries_pair_every_trade_with_platform_words():
     ("Granite Plumbing Group LLC", "kept", "followed by 'group'"),
     ("Coastal Pool Brands, Inc.", "kept", "followed by 'brands'"),
     ("Summit Dental Group Fund II, L.P.", "excluded", "fund or investment vehicle: the name has 'fund'"),
-    ("Lone Star HVAC Group Co-Invest LP", "excluded", "'co invest'"),
+    # a sponsor's vehicle for one named platform is the filing this search is looking for
+    ("Lone Star HVAC Group Co-Invest LP", "kept", "'co invest' marks a sponsor's vehicle"),
+    ("Apex Roofing Partners Investors, LP", "kept", "'investors' marks a sponsor's vehicle"),
+    ("Apex Roofing Group Aggregator, LLC", "kept", "'aggregator'"),
+    ("Apex Roofing Holdings Blocker, LLC", "kept", "'blocker'"),
+    ("Apex Roofing Holdings Series B LLC", "kept", "'series'"),
+    # ... but not in front of the brand, not without a platform word, not next to a fund word
+    ("Investor Roofing Group LLC", "excluded", "'investor'"),
+    ("Apex Dental Investors LP", "ignored", "none of"),
+    ("Apex Roofing Group Investors Fund II LP", "excluded", "'fund'"),
+    ("Apex Roofing Group Master Aggregator LP", "excluded", "'master'"),
+    ("Apex Roofing Group, a Series of Example Syndicate LLC", "excluded", "'syndicate'"),
+    ("Apex Roofing Group, a Series of Example Deals LLC", "excluded", "'a series'"),
     ("Bitcoin Plumbing Group Inc", "excluded", "crypto"),
     ("Evergreen Landscape Partners Real Estate LLC", "excluded", "real estate"),
     ("Pine Roofing Group REIT Inc", "excluded", "real estate"),
@@ -257,14 +269,25 @@ def test_screen_filings_groups_by_filer_and_sets_aside_later_filings():
     assert "Unrelated Public Co" not in [f["entity"] for f in found]           # an 8-K is not a Form D
     res = F.screen_filings(found, as_of=date(2026, 12, 17))
     kept = {r["entity"]: r for r in res["kept"]}
-    assert set(kept) == {"Apex Roofing Partners Holdings, LLC", "Granite Plumbing Group LLC"}
+    assert set(kept) == {"Apex Roofing Partners Holdings, LLC", "Granite Plumbing Group LLC",
+                         "Lone Star HVAC Group Co-Invest LP"}
+    lone = kept["Lone Star HVAC Group Co-Invest LP"]                 # the brand is without the vehicle word
+    assert lone["words"] == ["lone", "star", "hvac", "group"] and lone["vehicle"] == "co invest"
     apex = kept["Apex Roofing Partners Holdings, LLC"]
     assert apex["forms"] == ["D", "D/A"] and apex["first_filed"] == "2026-12-10" and F.filing_key(apex) == "cik:0009990001"
     assert [(r["entity"], r["days_after"]) for r in res["filed_later"]] == [("Coastal Pool Brands, Inc.", 3)]
-    assert {r["entity"] for r in res["excluded"]} == {"Summit Dental Group Fund II, L.P.", "Lone Star HVAC Group Co-Invest LP",
+    assert {r["entity"] for r in res["excluded"]} == {"Summit Dental Group Fund II, L.P.",
                                                       "Bitcoin Plumbing Group Inc", "Evergreen Landscape Partners Real Estate LLC"}
     assert all(r["why_excluded"] for r in res["excluded"])
     assert res["ignored_counts"] == {"no_platform_word": 1}
+
+
+def test_a_fund_box_rules_out_a_filer_but_not_a_platforms_own_vehicle():
+    detail = {"found": True, "industry_group": "Pooled Investment Fund"}
+    assert "Pooled Investment Fund" in F.apply_details({"vehicle": None}, detail)
+    assert F.apply_details({"vehicle": "investors"}, detail) is None
+    assert F.apply_details({"vehicle": "investors"}, {"found": True, "industry_group": "Investing"}) is None
+    assert F.apply_details({"vehicle": "investors"}, {"found": True, "industry_group": "REITS and Finance"})
 
 
 def _filing_first_fake(calls):
@@ -277,7 +300,7 @@ def _filing_first_fake(calls):
             return fts
         if "/9990001/" in url:
             return (FIX / "form-d-apex-roofing.xml").read_text(encoding="utf-8")
-        if "/9990008/" in url:
+        if "/9990008/" in url or "/9990003/" in url:     # both tick 'Pooled Investment Fund'
             return (FIX / "form-d-pooled-fund.xml").read_text(encoding="utf-8")
         raise AssertionError(url)
     return fake
@@ -298,7 +321,9 @@ def test_filing_first_run_publishes_filing_signals(monkeypatch, no_sleep):
     assert st.status == "ok", st.note
     out = st.output
     assert out["ran"] and out["since"] == "2026-11-17" and out["until"] == "2026-12-17"
-    sig, = out["signals"]
+    sig, coinvest = out["signals"]
+    # a co-investment vehicle for one named platform is kept, fund box and all
+    assert (coinvest["entity"], coinvest["key"]) == ("Lone Star HVAC Group Co-Invest LP", "cik:0009990003")
     assert (sig["kind"], sig["origin"], sig["key"]) == ("filing", "filing", "cik:0009990001")
     assert sig["entity"] == "Apex Roofing Partners Holdings, LLC" and sig["form_d_filed_on"] == "2026-12-10"
     assert sig["amount"] == 42_000_000 and sig["state"] == "TX" and sig["domain"] == "apexroofingpartners.com"
@@ -320,7 +345,7 @@ def test_filing_first_run_publishes_filing_signals(monkeypatch, no_sleep):
     assert len(out["trades_not_searched"]) == planned - len(fts)
     if out["trades_not_searched"]:
         assert f"{planned - len(fts)} of {planned} trade queries not run" in out["note"]
-    assert len([u for u in calls if u.endswith(".xml")]) == 2
+    assert len([u for u in calls if u.endswith(".xml")]) == 3
     assert len(no_sleep) <= len(calls) and all(0 < n <= rollup.EDGAR_DELAY_S for n in no_sleep)
     # no personal contact fields anywhere in the output
     flat = json.dumps(out)
