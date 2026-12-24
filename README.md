@@ -276,7 +276,8 @@ person, not as something to retry. The full route table is in
 
 `getem mcp` is a stdio MCP server (JSON-RPC 2.0, protocol versions 2025-06-18, 2025-03-26
 and 2024-11-05). Tools: `list_methods`, `describe_method`, `get_playbook`,
-`example_input`, `run_method`, `history`, `search_signals`, `list_approvals`.
+`example_input`, `run_method`, `history`, `search_signals`, `weekly_brief`, `scoreboard`,
+`feed_ledger`, `list_approvals`.
 
 - `run_method` is a dry run unless the caller passes `dry_run: false`, accepts only local
   providers, and is subject to all the network rails below.
@@ -314,8 +315,9 @@ file to MCP clients.
   cron, systemd and launchd units for the radar.
 - [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md): the optional connectors `scrapling_fetch`
   (`pip install "getem[fetch]"`), `docling_parse` (`pip install "getem[docs]"`) and
-  `changedetection_diff`, plus hooks for WhisperX and Impeccable. When an extra is not
-  installed the connector falls back or reports the data as missing; nothing breaks.
+  `changedetection_diff`. When an extra is not installed the connector falls back or reports
+  the data as missing; nothing breaks. The same page has manual recipes for WhisperX and
+  Impeccable: getem has no code for either, you run them yourself and paste in the output.
 - [integrations/README.md](integrations/README.md): a Docker Compose file for
   changedetection.io and Activepieces, bound to 127.0.0.1, and webhook examples for n8n,
   Activepieces and curl in `integrations/webhooks/`.

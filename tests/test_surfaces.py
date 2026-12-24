@@ -631,3 +631,10 @@ def test_same_result_on_every_surface(client, capsys, tmp_path, slug, data, expe
     # all five runs were stored, once each
     stored = service.history(slug, limit=50)["data"]["runs"]
     assert sorted(r["surface"] for r in stored) == sorted(envelopes)
+
+
+def test_readme_lists_exactly_the_mcp_tools_there_are():
+    from getem.mcp_server import TOOLS
+    text = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+    listed = re.search(r"\bTools: (.*?)\.\n", text, re.S).group(1)
+    assert sorted(re.findall(r"`(\w+)`", listed)) == sorted(t["name"] for t in TOOLS)
