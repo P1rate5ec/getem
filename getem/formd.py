@@ -203,39 +203,42 @@ def domain_candidates(words: list[str]) -> list[str]:
     return [flat + ".com", "-".join(R._flat(w) for w in words) + ".com"] if flat else []
 
 
-def find_domains(wanted: dict[str, list[str]], as_of: date | None = None, days: int = FILING_ARCHIVE_DAYS,
-                 archive: Any = None) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
-    """Look for each brand's plain .com in the feed days kept on disk (best effort,
-    offline: only files already there are read). 'wanted' is {key: brand words}.
+def find_domains(wanted: dict[str, list[str]], as_of: date | None = None,
+                 days: int = FILING_ARCHIVE_DAYS) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
+    """Look for each brand's plain .com in the feed days kept on disk (best effort, offline:
+    nothing is downloaded). Days are listed and read through the archive's own reader, so
+    the compressed <date>.txt.gz lists count, and so do plain .txt lists from an older getem.
+    'wanted' is {key: brand words}.
     Returns ({key: {domain, feed_date}}, {days_searched, first_day, last_day, note}).
     With an as-of day only feed days on or before it are read, so a replay stays honest."""
-    from .connectors.rollup import feed_archive_dir, parse_nrd_text
-    root = archive if archive is not None else feed_archive_dir()
+    from .connectors.rollup import archived_days, load_archived_day
     info: dict[str, Any] = {"days_searched": 0, "first_day": None, "last_day": None, "note": ""}
     names: dict[str, str] = {}
     for key, words in wanted.items():
         for d in domain_candidates(words):
             names.setdefault(d, key)
     found: dict[str, dict[str, Any]] = {}
-    try:
-        files = sorted(p for p in root.glob("*.txt") if R.parse_day(p.stem))
-    except OSError:
-        files = []
     end = as_of or _today()
-    files = [p for p in files if end - timedelta(days=max(1, int(days))) <= R.parse_day(p.stem) <= end]
-    if not files:
+    start = end - timedelta(days=max(1, int(days)))
+    kept = [d for d in archived_days() if start <= R.parse_day(d) <= end]
+    if not kept:
         info["note"] = "no kept feed days to search (the daily radar keeps each day it downloads)"
         return found, info
-    info.update(days_searched=len(files), first_day=files[0].stem, last_day=files[-1].stem)
     if not names:
+        info.update(days_searched=len(kept), first_day=kept[0], last_day=kept[-1])
         return found, info
-    for p in files:                       # oldest first, so the first sighting wins
-        try:
-            day_names = set(parse_nrd_text(p.read_text(encoding="utf-8", errors="replace")))
-        except OSError:
+    read: list[str] = []
+    for day in kept:                      # oldest first, so the first sighting wins
+        rec = load_archived_day(day)
+        if rec is None:                   # unreadable: not searched, so not counted as searched
             continue
-        for d in names.keys() & day_names:
-            found.setdefault(names[d], {"domain": d, "feed_date": p.stem})
+        read.append(day)
+        for d in names.keys() & set(rec["domains"]):
+            found.setdefault(names[d], {"domain": d, "feed_date": day})
+    if not read:
+        info["note"] = f"none of the {len(kept)} kept feed day(s) could be read"
+        return found, info
+    info.update(days_searched=len(read), first_day=read[0], last_day=read[-1])
     return found, info
 
 
