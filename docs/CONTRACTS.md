@@ -193,6 +193,13 @@ Every fetched fact carries where it came from.
 | `fact` | str | short label of what was found (`registration`, `site_status`, `form_d`, …) |
 | `data` | object | the fields found; missing fields are `null` |
 
+Names and roles of people listed in a public Form D (`related_persons`) are kept in the
+local store only. `run_method`, `get_run`, `history`, `search_signals`, `signals_export`,
+`signal_history` and `record_outcome` leave the field out on every surface. The opt-in is
+`include_people=True` on `search_signals` / `signals_export` (`getem signals
+--include-people`, `/api/signals?people=1`, `/api/signals/export?people=1`) and on the weekly
+brief. MCP has no opt-in.
+
 The `evidence` table (an audit mirror of what each run supplied) holds one row
 per (`signal_id`, `source`, `source_url`, `fact`), enforced by a unique index.
 A re-run that supplies the same evidence refreshes that row's `run_id`,
@@ -330,7 +337,8 @@ run_method(slug, data, *, provider="auto", model=None, offline=False,
                                              -> data: run record
 history(method=None, *, limit=20, weeks=8)   -> data: {runs, top_signals, trade_trend, trade_change}
 search_signals(method=None, *, q=None, trade=None, min_score=None,
-               outcome=None, limit=50)       -> data: [signal]
+               outcome=None, limit=50, include_people=False)
+                                             -> data: [signal]
 get_run(run_id)                              -> data: run record
 watch(method, *, offline=False, data=None, provider="auto", surface="watch")
                                              -> data: run record (same as run_method)
@@ -372,7 +380,7 @@ the full record.
 | `/api/run` | POST | `run_method` — body `{method, input, provider?, model?, offline?, dry_run?}` |
 | `/api/runs/<run_id>` | GET | `get_run` |
 | `/api/history` | GET | `history` — `?method=&limit=&weeks=` |
-| `/api/signals` | GET | `search_signals` — `?method=&q=&trade=&min_score=&outcome=&limit=&format=csv` |
+| `/api/signals` | GET | `search_signals` — `?method=&q=&trade=&min_score=&outcome=&limit=&people=1&format=csv` (names of people listed in Form Ds only with `people=1`) |
 | `/api/approvals` | GET | `list_approvals` — `?status=` |
 | `/api/approvals/<id>` | POST | `decide_approval` — body `{decision, note?}` |
 | `/api/outcome` | POST | `record_outcome` — body `{signal_id, outcome, note?}` |

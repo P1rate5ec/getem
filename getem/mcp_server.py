@@ -105,6 +105,7 @@ def _t_history(a: dict[str, Any]) -> dict[str, Any]:
 
 
 def _t_search_signals(a: dict[str, Any]) -> dict[str, Any]:
+    # names of people listed in Form Ds are left out by the service; MCP offers no way to ask for them
     return service.search_signals(a.get("method") or None, q=a.get("q"), trade=a.get("trade"),
                                   min_score=a.get("min_score"), outcome=a.get("outcome"), limit=a.get("limit", 50))
 
@@ -168,7 +169,8 @@ TOOLS: list[dict[str, Any]] = [
                    "limit": {"type": "integer", "minimum": 1, "maximum": 200, "default": 20},
                    "weeks": {"type": "integer", "minimum": 1, "maximum": 104, "default": 8}}), _t_history),
     _tool("search_signals", "Search signals",
-          "Search stored radar signals. Each has a 1-10 score computed in code, the reasons behind it and its evidence.",
+          "Search stored radar signals. Each has a 1-10 score computed in code, the reasons behind it and its evidence. "
+          "Names of people listed in Form D filings are never included here.",
           _schema({"method": {"type": "string", "description": "Optional method slug."},
                    "q": {"type": "string", "description": "Text to find in the signal key."},
                    "trade": {"type": "string"},

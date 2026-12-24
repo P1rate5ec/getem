@@ -1,6 +1,7 @@
 """Integration of the five gap-closing branches (signal quality, store, daily job, Form D,
 security): the places where one worker's change meets another's. Fully offline."""
 
+import json
 import os
 import stat
 from datetime import date
@@ -145,6 +146,50 @@ def test_new_signal_fields_are_stored_for_domain_and_filing_signals(monkeypatch,
     groups = service.scoreboard()["data"]["by_version"]
     assert {(g["origin"], g["score_version"], g["total"]) for g in groups} == {("domain", R.SCORE_VERSION, 1),
                                                                                ("filing", "filing-1", 1)}
+
+
+def test_names_from_form_d_filings_stay_out_of_every_surface_unless_asked_for(monkeypatch, no_sleep, capsys):
+    from getem import mcp_server
+    from getem.cli import main
+    person = "Jordan Q Example"
+    monkeypatch.setenv("GETEM_CONTACT", CONTACT)
+    monkeypatch.setattr(rollup, "request", _filing_first_fake([]))
+    run = service.run_method(SLUG, {**RICH, "check_limit": 0, "filing_first": "on"}, provider="mock", offline=False)
+    assert run["ok"], run["errors"]
+    sid = stored("cik:0009990001")["signal_id"]
+    row = Store().get_signal(sid)
+    assert person in json.dumps(row)                       # kept in the local store, for the brief's own opt-in
+
+    def clean(x):
+        blob = x if isinstance(x, str) else json.dumps(x)
+        assert "Apex Roofing Partners Holdings" in blob    # the filing itself is still there
+        assert person not in blob and "related_persons" not in blob
+    clean(run)
+    clean(service.get_run(run["data"]["run_id"]))
+    clean(service.history(SLUG))
+    clean(service.search_signals(SLUG))
+    clean(service.signals_export(SLUG))
+    clean(service.signals_csv(SLUG)["data"]["csv"] + "Apex Roofing Partners Holdings")   # CSV has no entity column
+    clean(service.signal_history(sid))
+    clean(service.record_outcome(sid, "pending"))
+
+    def mcp(tool, args):
+        return mcp_server.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                  "params": {"name": tool, "arguments": args}})
+    clean(mcp("search_signals", {"method": SLUG}))
+    clean(mcp("history", {"method": SLUG}))
+    assert "error" in mcp("search_signals", {"method": SLUG, "include_people": True})    # MCP cannot ask
+    for argv in (["signals", SLUG, "--format", "json"], ["signals", SLUG, "--export", "json"], ["signals", "--history", sid]):
+        assert main(argv) == 0
+        clean(capsys.readouterr().out)
+
+    # the opt-in, same as the weekly brief's
+    assert person in json.dumps(service.search_signals(SLUG, include_people=True))
+    assert person in json.dumps(service.signals_export(SLUG, include_people=True))
+    for argv in (["signals", SLUG, "--format", "json"], ["signals", SLUG, "--export", "json"]):
+        assert main(argv + ["--include-people"]) == 0
+        assert person in capsys.readouterr().out
+    assert person in service.weekly_brief(SLUG, week="2026-W50", include_people=True)["data"]["markdown"]
 
 
 # -- 4. the report keeps the signals table when a Form D matched -----------------------------------------

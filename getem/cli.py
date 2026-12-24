@@ -370,7 +370,7 @@ def _cmd_signals(args) -> int:
         _err("-o/--out goes with --export csv|json")
         return Exit.USAGE
     r = service.search_signals(args.method, q=args.query, trade=args.trade, min_score=args.min_score,
-                               outcome=args.outcome, limit=args.limit or 50)
+                               outcome=args.outcome, limit=args.limit or 50, include_people=args.include_people)
     if not r["ok"]:
         return _fail(r)
     if args.format == "json":
@@ -403,7 +403,7 @@ def _export_signals(args) -> int:
     """getem signals --export csv|json: the fixed, versioned export layout (all matching
     signals up to 1000 unless --limit says otherwise)."""
     filters = dict(q=args.query, trade=args.trade, min_score=args.min_score, outcome=args.outcome,
-                   limit=args.limit or 1000)
+                   limit=args.limit or 1000, include_people=args.include_people)
     if args.export == "csv":
         r = service.signals_csv(args.method, **filters)
         text = r["data"]["csv"] if r["ok"] else None
@@ -795,6 +795,9 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("-o", "--out", metavar="FILE", help="with --export: write to FILE instead of printing")
     a.add_argument("--history", metavar="SIGNAL_ID",
                    help="print one signal with its score history and outcome history (JSON)")
+    a.add_argument("--include-people", action="store_true",
+                   help="with --format json or --export json: keep the names of people listed in public "
+                        "Form D filings (left out by default)")
     a.set_defaults(fn=_cmd_signals)
 
     a = sub.add_parser("brief", help="the one-page weekly brief (Markdown or JSON), built from the store")

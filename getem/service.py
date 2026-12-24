@@ -173,7 +173,7 @@ def run_method(slug: str, data: Any, *, provider: str | None = None, model: str 
                                 "provider": res.provider, "offline": bool(offline)}, surface)
         except Exception as e:  # a broken store must not hide the result
             warnings.append(f"run was not saved: {type(e).__name__}: {e}")
-    return envelope(res.status, record, res.errors, warnings + list(res.warnings))
+    return envelope(res.status, _without_people(record), res.errors, warnings + list(res.warnings))
 
 
 _VOLATILE = {"started_at", "finished_at", "seconds", "retrieved_at", "latency_s"}
@@ -191,9 +191,21 @@ def stable_view(record: dict[str, Any]) -> dict[str, Any]:
             "exit_code": record.get("exit_code"), "result": strip(copy.deepcopy(record.get("result")))}
 
 
+def _without_people(v: Any) -> Any:
+    """A copy of v with every 'related_persons' list (names and roles of natural persons, as
+    listed in public Form D filings) taken out, at any depth. The store keeps them for the
+    brief's own opt-in; every function here that returns signals or runs leaves them out
+    unless the caller asks with include_people=True."""
+    if isinstance(v, dict):
+        return {k: _without_people(x) for k, x in v.items() if k != "related_persons"}
+    if isinstance(v, list):
+        return [_without_people(x) for x in v]
+    return v
+
+
 def get_run(run_id: str) -> dict[str, Any]:
     rec = _store().get_run(str(run_id))
-    return envelope("ok", rec) if rec else _usage(f"unknown run '{run_id}'")
+    return envelope("ok", _without_people(rec)) if rec else _usage(f"unknown run '{run_id}'")
 
 
 def history(method: str | None = None, *, limit: int = 20, weeks: int = 8) -> dict[str, Any]:
@@ -206,14 +218,16 @@ def history(method: str | None = None, *, limit: int = 20, weeks: int = 8) -> di
     return envelope("ok", {
         "method": method,
         "runs": store.list_runs(method, limit=limit),
-        "top_signals": store.search_signals(method, limit=10),
+        "top_signals": _without_people(store.search_signals(method, limit=10)),
         "trade_trend": store.trade_trend(method, weeks=weeks),
         "trade_change": store.trade_change(method),
     })
 
 
 def search_signals(method: str | None = None, *, q: str | None = None, trade: str | None = None,
-                   min_score: int | None = None, outcome: str | None = None, limit: int = 50) -> dict[str, Any]:
+                   min_score: int | None = None, outcome: str | None = None, limit: int = 50,
+                   include_people: bool = False) -> dict[str, Any]:
+    """Stored signals. Names of people listed in Form D filings are left out unless include_people."""
     if outcome and outcome not in OUTCOMES:
         return _usage(f"outcome must be one of {list(OUTCOMES)}")
     try:
@@ -221,8 +235,9 @@ def search_signals(method: str | None = None, *, q: str | None = None, trade: st
         lim = max(1, min(1000, int(limit)))
     except (TypeError, ValueError):
         return _usage("min_score and limit must be whole numbers")
-    return envelope("ok", _store().search_signals(method or None, q=q or None, trade=trade or None,
-                                                  min_score=ms, outcome=outcome or None, limit=lim))
+    rows = _store().search_signals(method or None, q=q or None, trade=trade or None,
+                                   min_score=ms, outcome=outcome or None, limit=lim)
+    return envelope("ok", rows if include_people else _without_people(rows))
 
 
 # Signal export layout. Versioned: columns and fields are only ever APPENDED, never renamed,
@@ -265,7 +280,8 @@ def signals_csv(method: str | None = None, **filters: Any) -> dict[str, Any]:
 
 
 def signals_export(method: str | None = None, **filters: Any) -> dict[str, Any]:
-    """The versioned JSON export: {layout_version, fields, signals}."""
+    """The versioned JSON export: {layout_version, fields, signals}. The search_signals filters
+    apply, include_people among them (default: names of people are left out)."""
     r = search_signals(method, **filters)
     if not r["ok"]:
         return r
@@ -279,7 +295,7 @@ def signal_history(signal_id: str) -> dict[str, Any]:
     sig = store.get_signal(str(signal_id))
     if not sig:
         return _usage(f"unknown signal '{signal_id}'")
-    return envelope("ok", {"signal": sig, "scores": store.score_history(sig["signal_id"]),
+    return envelope("ok", {"signal": _without_people(sig), "scores": store.score_history(sig["signal_id"]),
                            "outcomes": store.outcome_history(sig["signal_id"])})
 
 
@@ -324,7 +340,7 @@ def record_outcome(signal_id: str, outcome: str, note: str | None = None, surfac
         warnings.append("no confirmation date given, so lead time is unknown (add --date YYYY-MM-DD)")
     if isinstance(sig["lead_days"], int) and sig["lead_days"] < 0:
         warnings.append(f"the announcement came {-sig['lead_days']} day(s) before getem first saw this signal")
-    return envelope("ok", sig, warnings=warnings)
+    return envelope("ok", _without_people(sig), warnings=warnings)
 
 
 # -- scoreboard -----------------------------------------------------------------------------------
