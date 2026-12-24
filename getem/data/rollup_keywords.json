@@ -86,6 +86,7 @@
   "landscaping": [
    "landscaping",
    "landscape",
+   "landscaper",
    "lawn care",
    "lawn",
    "turf",
@@ -159,6 +160,7 @@
   "remodeling": [
    "remodeling",
    "remodel",
+   "remodeler",
    "home improvement",
    "renovation",
    "kitchen and bath",
@@ -449,7 +451,7 @@
    "family of companies"
   ]
  },
- "_service_words": "'service(s)' directly in front of a suffix word works as a trade of its own (Service Partners, Services Group), unless the word before it is a non-trade qualifier.",
+ "_service_words": "'service(s)' directly in front of a suffix word works as a trade of its own (Apex Service Partners, Northwind Services Group), unless the word before it is a non-trade qualifier: a business that is not a local trade (Catering Services Group, Security Services Partners).",
  "service_words": [
   "services",
   "service"
@@ -489,7 +491,79 @@
   "community",
   "self",
   "full",
-  "online"
+  "online",
+  "catering",
+  "security",
+  "event",
+  "events",
+  "wedding",
+  "beauty",
+  "salon",
+  "transportation",
+  "logistics",
+  "freight",
+  "shipping",
+  "courier",
+  "printing",
+  "photography",
+  "video",
+  "music",
+  "entertainment",
+  "recruiting",
+  "recruitment",
+  "employment",
+  "payroll",
+  "education",
+  "educational",
+  "tutoring",
+  "training",
+  "coaching",
+  "research",
+  "engineering",
+  "laboratory",
+  "clinical",
+  "immigration",
+  "attorney",
+  "mortgage",
+  "loan",
+  "lending",
+  "banking",
+  "investment",
+  "trading",
+  "realty",
+  "escrow",
+  "hospitality",
+  "restaurant",
+  "beverage",
+  "retail",
+  "fashion",
+  "ecommerce",
+  "software",
+  "hosting",
+  "analytics",
+  "information",
+  "telecom",
+  "internet",
+  "mobile",
+  "wireless",
+  "gaming",
+  "government",
+  "military",
+  "defense",
+  "aviation",
+  "intelligence",
+  "administrative",
+  "fulfillment",
+  "procurement",
+  "rental",
+  "writing",
+  "design",
+  "publishing",
+  "language",
+  "tourism",
+  "concierge",
+  "notary",
+  "real estate"
  ],
  "_practice_trades": "Trades where '<Name> <Trade> Group' is the everyday name of ONE practice or agency. With the weak suffix 'group' such a name is shop-shaped (-1) unless something says otherwise.",
  "practice_trades": [
@@ -611,7 +685,18 @@
    "electriccar",
    "electricbike",
    "electricscooter",
-   "electricguitar"
+   "electricguitar",
+   "hydroelectric",
+   "dielectric",
+   "thermoelectric",
+   "photoelectric",
+   "piezoelectric",
+   "ferroelectric",
+   "bioelectric",
+   "geoelectric",
+   "pyroelectric",
+   "magnetoelectric",
+   "nonelectric"
   ],
   "lawn": [
    "lawndale"
@@ -788,7 +873,12 @@
    "hypodermic"
   ],
   "generator": [
-   "regenerator"
+   "regenerator",
+   "leadgenerator",
+   "ideagenerator",
+   "namegenerator",
+   "passwordgenerator",
+   "codegenerator"
   ],
   "detailing": [
    "retailing"
@@ -799,6 +889,35 @@
   ],
   "gutter": [
    "gutters"
+  ],
+  "electrical": [
+   "hydroelectrical",
+   "dielectrical",
+   "thermoelectrical",
+   "photoelectrical",
+   "piezoelectrical",
+   "ferroelectrical",
+   "bioelectrical",
+   "geoelectrical",
+   "pyroelectrical",
+   "magnetoelectrical",
+   "nonelectrical"
+  ],
+  "insurance": [
+   "reinsurance"
+  ],
+  "therapy": [
+   "chemotherapy",
+   "aromatherapy"
+  ],
+  "transmission": [
+   "retransmission"
+  ],
+  "security systems": [
+   "cybersecuritysystems"
+  ],
+  "fertility": [
+   "infertility"
   ]
  },
  "_collisions": "Well-known brands and ordinary words that contain a trade or suffix keyword. A keyword found only inside one of these never counts.",
@@ -877,7 +996,12 @@
   "innovation",
   "network",
   "advisors",
-  "agency"
+  "agency",
+  "emergency",
+  "education",
+  "surgery",
+  "design",
+  "installation"
  ],
  "finance_words": [
   "capital",
@@ -2537,5 +2661,6 @@
   "united",
   "us",
   "usa"
- ]
+ ],
+ "_followers": "Words a trade keyword may run straight into. Anything else after a keyword means the keyword is part of a longer word or name."
 }

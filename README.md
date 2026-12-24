@@ -60,8 +60,10 @@ What one day's run does:
 2. **Filter.** Keeps `.com` names where a trade word (dental, HVAC, roofing, pest,
    landscaping, auto glass, physical therapy, accounting, MSP/IT, funeral, childcare and
    many more) meets a platform word (group, partners, holdings, alliance, brands, ...) or a
-   platform phrase ("home services", "service partners", "family of brands"). Keywords
-   count only at word boundaries; known collisions (Groupon, Glassdoor, ...) are stopped.
+   platform phrase ("home services", "service partners", "family of brands"). A
+   keyword must end the name or run into another known word; in front of it any brand is
+   allowed, so longer words that end in a keyword (hydroelectric) and known brands (Groupon,
+   Glassdoor, ...) are stopped by a list, which cannot be complete.
    Every near miss is kept with its reason. Names that look like one shop ("Smith Dental
    Group") stay on the list with a low score and say so.
 3. **Check** up to 25 flagged names a day (`check_limit`): RDAP (registration date and
@@ -86,7 +88,7 @@ What one day's run does:
 | PE or investment-banking signals **you** supplied as `pe_signals` | +2 |
 
 An initials-only Form D match can never lift a name into the top band (8-10) on its own.
-Each signal carries `score_version` and `filter_version` (both `2026.12.19-2` now), so a
+Each signal carries `score_version` and `filter_version` (set in `_rollup.py`), so a
 scoreboard never mixes rule sets. The full rules are in
 [skills/pe-rollup-radar/SKILL.md](skills/pe-rollup-radar/SKILL.md); the keyword lists are in
 `getem/data/rollup_keywords.json`. `python3 scripts/rollup_eval.py` prints recall and false

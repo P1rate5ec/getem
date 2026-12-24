@@ -33,7 +33,7 @@ SLUG = "pe-rollup-radar"
 
 # Bump together: editing getem/data/rollup_keywords.json changes this fingerprint, and the test
 # below then asks for a new FILTER_VERSION (see the bump rule in _rollup.py).
-KEYWORDS_FINGERPRINT = {"2026.12.19-2": "e15069f696945ce9"}
+KEYWORDS_FINGERPRINT = {"2026.12.24-2": "5c67f03aa5a39c7e"}
 
 
 def _eval_module():
@@ -141,7 +141,8 @@ def test_generic_platform_phrases_need_no_trade_word(domain, needle):
 
 def test_not_every_services_name_is_a_trade():
     for d in ("customerservicegroup.com", "financialservicesgroup.com", "legalservicespartners.com",
-              "webservicesgroup.com", "translationservicespartners.com"):
+              "webservicesgroup.com", "translationservicespartners.com", "cateringservicesgroup.com",
+              "securityservicespartners.com", "eventservicesgroup.com", "realestateservicesgroup.com"):
         c = R.classify(d)
         assert c["status"] == "near_miss" and "is not a local trade" in c["reason"], c
 
@@ -173,6 +174,31 @@ def test_substrings_and_brands_never_flag(domain, code, needle):
     c = R.classify(domain)
     assert c["status"] == "near_miss" and c["reason_code"] == code, c
     assert needle in c["reason"]
+
+
+@pytest.mark.parametrize("domain,needle", [
+    # left side: a longer word that ends in the keyword
+    ("hydroelectricgroup.com", "hydroelectric"), ("dielectricpartners.com", "dielectric"),
+    ("texasphotoelectricgroup.com", "photoelectric"), ("reinsurancegroup.com", "reinsurance"),
+    ("leadgeneratorgroup.com", "leadgenerator"),
+    # right side: long keywords (8 letters and more) follow the same rule as short ones
+    ("electricityholdings.com", "runs straight into"), ("insurancetechbrands.com", "runs straight into"),
+    ("restorationhardwarebrands.com", "runs straight into"),
+])
+def test_long_keywords_need_a_boundary_too(domain, needle):
+    c = R.classify(domain)
+    assert c["status"] == "near_miss" and c["reason_code"] == "keyword_inside_word", c
+    assert needle in c["reason"]
+
+
+@pytest.mark.parametrize("domain,trade", [
+    ("fremontelectriciansgroup.com", "electrical"), ("crestlandscaperspartners.com", "landscaping"),
+    ("cityveterinaryemergencypartners.com", "veterinary"), ("bluewaterrestorationservicespartners.com", "restoration"),
+    ("summitelectricalcontractorsgroup.com", "electrical"), ("summit-electrical-xogroup.com", "electrical"),
+])
+def test_long_keywords_still_flag_with_a_known_word_or_hyphen_after_them(domain, trade):
+    c = R.classify(domain)
+    assert (c["status"], c["trade"]) == ("flagged", trade), c
 
 
 def test_suffix_inside_a_compound_does_not_block_a_real_trade():
