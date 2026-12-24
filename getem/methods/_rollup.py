@@ -32,7 +32,7 @@ from typing import Any
 # flagged or how a name is shaped; tests/test_signal_quality.py pins a fingerprint of the
 # keyword file so an unversioned edit fails the tests. Format: YYYY.MM.DD-n.
 SCORE_VERSION = "2026.12.19-2"
-FILTER_VERSION = "2026.12.19-2"
+FILTER_VERSION = "2026.12.24-1"
 
 KEYWORDS_FILE = Path(__file__).resolve().parents[1] / "data" / "rollup_keywords.json"
 _DATA: dict[str, Any] = json.loads(KEYWORDS_FILE.read_text(encoding="utf-8"))
@@ -358,10 +358,27 @@ _PEOPLE_PLACES = SURNAMES | FIRST_NAMES | CITIES
 _SHOP_VOCAB = _PEOPLE_PLACES | frozenset(SHOP_WORDS) | GLUE_WORDS | STATES | SCOPE_REGIONS
 
 
+SHOP_EDGE_LEN = 6  # shop words this long are recognised at the edge of a prefix that cannot be split
+
+
+def _shop_word(prefix: str, words: list[str] | None, parts: tuple[str, ...]) -> str | None:
+    """The shop word in front of the trade, matched as a whole word only: one of the words the
+    prefix splits into completely, or a hyphen-separated part. When the prefix holds a brand
+    getem cannot split ('crestlinefamily'), only a long shop word (SHOP_EDGE_LEN letters or
+    more) counts at its edge: short ones are parts of ordinary words ('son' in 'crimson',
+    'dr' in 'dragon', 'my' in 'mystic', 'top' in 'topnotch')."""
+    whole = {*(words or ()), *parts}
+    for w in sorted(SHOP_WORDS, key=len, reverse=True):
+        if w in whole or (words is None and len(w) >= SHOP_EDGE_LEN and (prefix.startswith(w) or prefix.endswith(w))):
+            return w
+    return None
+
+
 def name_shape(prefix: str, trade: str | None, suffix: str | None, tail: str, platform_phrase: str | None,
-               default_suffixes: bool = True) -> dict[str, Any]:
-    """Platform-shaped or shop-shaped, from the words around the match. Returns
-    {shape, points, cues: [{points, detail}]}; points are capped at +/-SHAPE_CAP."""
+               default_suffixes: bool = True, parts: tuple[str, ...] = ()) -> dict[str, Any]:
+    """Platform-shaped or shop-shaped, from the words around the match. 'parts' holds the
+    hyphen-separated pieces of the prefix. Returns {shape, points, cues: [{points, detail}]};
+    points are capped at +/-SHAPE_CAP."""
     plus: list[str] = []
     minus: list[str] = []
     if suffix and default_suffixes:
@@ -389,11 +406,7 @@ def name_shape(prefix: str, trade: str | None, suffix: str | None, tail: str, pl
             minus.append(f"'{people[0]}' is a personal name in front of the trade, which reads like one shop or practice")
         elif towns:
             minus.append(f"'{towns[0]}' is a city name in front of the trade, which reads like one local shop")
-    shop_word = None
-    for w in sorted(SHOP_WORDS, key=len, reverse=True):
-        if prefix and (prefix.startswith(w) or prefix.endswith(w)) and not (words and w in GLUE_WORDS):
-            shop_word = w
-            break
+    shop_word = _shop_word(prefix, words, parts)
     if shop_word:
         minus.append(f"'{shop_word}': {SHOP_WORDS[shop_word]}")
     if trade in PRACTICE_TRADES and suffix == "group":
@@ -524,7 +537,8 @@ def classify(domain: str, keywords: list[tuple[str, str]] | None = None,
             tail = flat[suffix[1]:] if suffix else flat[primary["end"]:]
             shape = name_shape(prefix, primary["trade"], suffix[2] if suffix else None, tail,
                                None if kind == "trade" else primary["keyword"] if kind == "phrase"
-                               else f"{primary['keyword']} {sname}", default_sfx)
+                               else f"{primary['keyword']} {sname}", default_sfx,
+                               parts=tuple(_words(prefix, {i for i in starts if i < len(prefix)}, [])))
             out.update(status="flagged", words=name_words, pattern=kind,
                        name=" ".join(w.upper() if w == "hvac" else w.capitalize() for w in name_words),
                        initials="".join(w[0] for w in name_words if w[0].isalpha()).upper(),

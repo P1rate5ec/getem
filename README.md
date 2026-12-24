@@ -86,7 +86,7 @@ What one day's run does:
 | PE or investment-banking signals **you** supplied as `pe_signals` | +2 |
 
 An initials-only Form D match can never lift a name into the top band (8-10) on its own.
-Each signal carries `score_version` and `filter_version` (both `2026.12.19-2` now), so a
+Each signal carries `score_version` and `filter_version` (set in `_rollup.py`), so a
 scoreboard never mixes rule sets. The full rules are in
 [skills/pe-rollup-radar/SKILL.md](skills/pe-rollup-radar/SKILL.md); the keyword lists are in
 `getem/data/rollup_keywords.json`. `python3 scripts/rollup_eval.py` prints recall and false
