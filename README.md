@@ -434,7 +434,7 @@ pytest -q                      # offline; no keys; a test that reaches a non-loo
 bash scripts/secret_scan.sh    # prints nothing and exits 0 when clean
 ```
 
-The gate from the build prompt, from the repository root, with a scratch data folder:
+The verification gate, from the repository root, with a scratch data folder:
 
 ```bash
 export GETEM_HOME=/tmp/getem-gate
@@ -458,8 +458,7 @@ The recorded gate run is in [docs/BUILD_REPORT.md](docs/BUILD_REPORT.md).
 ## Limitations
 
 - **Nothing has run against the live sources.** WhoisDS, RDAP, SEC EDGAR and Cert Spotter
-  were blocked in the build sandbox (they were checked by hand on Dec 18, 2026, see
-  [docs/Rollup_Radar_Reel_and_Proposal.md](docs/Rollup_Radar_Reel_and_Proposal.md)). The
+  were blocked in the build sandbox (they were checked by hand on Dec 18, 2026). The
   WhoisDS address scheme, how many days it keeps, the EDGAR search answer shape and query
   limits are unconfirmed. See the checklist in [docs/DAILY_RUN.md](docs/DAILY_RUN.md).
 - **The signal is thin and unproven.** One test day gave one flagged name out of about

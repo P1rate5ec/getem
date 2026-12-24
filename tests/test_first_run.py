@@ -449,7 +449,7 @@ def test_build_report_has_the_gap_closing_section_and_the_gate_output():
 # -- 7. "angus" in product strings --------------------------------------------------------------
 
 ALLOWED_ANGUS = re.compile(r"ANGUS_|angus_methods\.tools|@angusthenontechnical|Angus Sewell, Dec 17, 2026|"
-                           r"Angus_Sewell_Methods_Report|Angus_Methods_SOTA_Brief|angus-methods v2 plus the research|"
+                           r"Angus_Methods_SOTA_Brief|angus-methods v2 plus the research|"
                            r"the angus-methods v2 name ANGUS_")
 
 

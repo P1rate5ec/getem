@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Secret scan for the getem repository (the gate in CLAUDE_ORCHESTRATOR_PROMPT.md section 7).
+# Secret scan for the getem repository (one item of scripts/verify_gate.sh).
 #
 #   bash scripts/secret_scan.sh [folder]      default: the repository this script lives in
 #

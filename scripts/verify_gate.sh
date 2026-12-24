@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The getem verification gate (CLAUDE_ORCHESTRATOR_PROMPT.md section 7), from a clean clone,
+# The getem verification gate, from a clean clone,
 # in a fresh virtual environment, with a temporary GETEM_HOME and no API keys.
 #
 #   bash scripts/verify_gate.sh [repository]     default: the repository this script lives in
@@ -12,7 +12,7 @@
 #   GATE_KEEP=1      keep the temporary folder (clone, venv, home, logs) and print its path
 #   GATE_PORT=N      port for 'getem serve' (default: a free port picked at start)
 #
-# Actual commands and flags (where they differ from the text of section 7):
+# Actual commands and flags (where they differ from the original build prompt):
 #   * 'getem serve' needs auth for everything except /api/health: '/' answers a logged-out
 #     client with the "please log in" page (HTTP 401), and /api/* needs the bearer token in
 #     <GETEM_HOME>/api_token. The gate checks exactly that.
@@ -106,7 +106,7 @@ fi
 command -v getem >/dev/null && [ "$(command -v getem)" = "$PWD/.venv/bin/getem" ] \
     && pass "getem is the venv's own command" "($(command -v getem))" || fail "getem is the venv's own command"
 
-# -- the commands of section 7 ------------------------------------------------------------------------
+# -- the gate commands ------------------------------------------------------------------------
 N=$((N + 1))
 python3 -m pytest -q -p no:cacheprovider >"$LOG/pytest.log" 2>&1
 code=$?
@@ -195,7 +195,7 @@ PY
 then pass "getem mcp: initialize + tools/list" "($(python3 -c "import json,sys; print(len(next(json.loads(l)['result']['tools'] for l in open(sys.argv[1]) if l.strip() and json.loads(l).get('id')==2)))" "$LOG/mcp.log") tools)"
 else fail "getem mcp: initialize + tools/list" "(log: $LOG/mcp.log)"; fi
 
-# the literal secret scan of section 7: must print nothing
+# the literal secret scan: must print nothing
 N=$((N + 1))
 found="$(grep -rInE 'sk-an''t-[A-Za-z0-9_-]{10,}|s''k-[A-Za-z0-9]{32,}|gh''p_[A-Za-z0-9]{20,}|github_p''at_|AKI''A[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KE''Y' --exclude-dir=.venv --exclude-dir=.git . ; find . -name '.env*' -not -path './.venv/*')"
 if [ -z "$found" ]; then pass "secret scan" "(nothing found)"; else fail "secret scan" "($(wc -l <<<"$found") finding(s))"; printf '%s\n' "$found" | head -n 10 | sed 's/^/      | /'; fi

@@ -1,6 +1,6 @@
 # Angus Sewell's 29 methods: how the community already builds them (state-of-the-art brief)
 
-*Prepared Dec 12, 2026 for Bobby. Source of truth for each method: the 29-video report (`Angus_Sewell_Methods_Report.md`). Research: GitHub repository search (stars and last-push dates read from the GitHub API on Dec 12, 2026), web search, YouTube search and one YouTube transcript. Only projects and pages actually found are listed; where little exists, the section says so.*
+*Prepared Dec 12, 2026 for Bobby. Source of truth for each method: the 29-video report (not in this repository). Research: GitHub repository search (stars and last-push dates read from the GitHub API on Dec 12, 2026), web search, YouTube search and one YouTube transcript. Only projects and pages actually found are listed; where little exists, the section says so.*
 
 ## How to read the scores
 
@@ -1134,5 +1134,5 @@ Angus compares Google Earth images that can be 1–3 years old. The industry run
 - [Zapier personal CRM automations](https://zapier.com/automations/personal-productivity/personal-crm)
 
 ### Inputs
-- `/workspace/angus-sewell/export/Angus_Sewell_Methods_Report.md` (29-video report; method descriptions and legal/ethical flags)
+- The 29-video report, not in this repository (method descriptions and legal/ethical flags)
 - `/workspace/angus-sewell/all.md` (transcripts)
