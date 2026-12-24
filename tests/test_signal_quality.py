@@ -33,7 +33,7 @@ SLUG = "pe-rollup-radar"
 
 # Bump together: editing getem/data/rollup_keywords.json changes this fingerprint, and the test
 # below then asks for a new FILTER_VERSION (see the bump rule in _rollup.py).
-KEYWORDS_FINGERPRINT = {"2026.12.19-2": "e15069f696945ce9"}
+KEYWORDS_FINGERPRINT = {"2026.12.24-1": "e15069f696945ce9"}
 
 
 def _eval_module():
@@ -210,6 +210,37 @@ def test_single_shops_stay_candidates_with_a_low_score_and_the_reason(domain, ne
     assert c["shape"] == "shop" and score < R.BASE_POINTS
     shape = by_factor(reasons)["name_shape"]
     assert shape["points"] < 0 and needle in shape["detail"], shape
+
+
+@pytest.mark.parametrize("domain,points", [
+    # a short shop word inside a longer word is not a shop cue: only the +1 for 'partners' is left
+    ("crimsonroofingpartners.com", 1), ("dragonroofingpartners.com", 1), ("driveroofingpartners.com", 1),
+    ("drywallroofingpartners.com", 1), ("mysticroofingpartners.com", 1), ("myrtleroofingpartners.com", 1),
+    ("topnotchroofingpartners.com", 1),
+    # a surname or city that contains one is counted once, for what it is
+    ("andersonroofingpartners.com", 0), ("hudsonplumbingpartners.com", 0), ("madisonhvacpartners.com", 0),
+    ("topekaroofingpartners.com", 0),
+])
+def test_shop_words_never_match_inside_a_longer_word(domain, points):
+    c = R.classify(domain)
+    assert c["status"] == "flagged" and c["shape_points"] == points, c["shape_detail"]
+    assert not any(w in c["shape_detail"] for w in ("family business", "doctor", "lead-generation"))
+
+
+@pytest.mark.parametrize("domain,needle", [
+    ("myroofinggroup.com", "'my'"),                   # the whole prefix
+    ("drsmithdentalpartners.com", "'dr'"),            # a word of a prefix that splits completely
+    ("smithandsonroofingpartners.com", "'son'"),
+    ("my-crestline-roofing-group.com", None),         # three hyphens: spam, never shaped
+    ("top-crestlineroofinggroup.com", "'top'"),       # a hyphen makes it a word of its own
+    ("crestlinefamilydentalgroup.com", "'family'"),   # a long shop word next to an unknown brand
+])
+def test_real_shop_words_still_count(domain, needle):
+    c = R.classify(domain)
+    if needle is None:
+        assert c["reason_code"] == "spam"
+    else:
+        assert needle in c["shape_detail"], c["shape_detail"]
 
 
 def test_platform_shaped_names_outscore_shop_shaped_names_with_no_other_evidence():
