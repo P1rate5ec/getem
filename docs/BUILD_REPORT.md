@@ -46,7 +46,7 @@ What still says "angus", on purpose: the `ANGUS_*` environment aliases and
 `ANGUS_METHODS_PLUGIN_PATH` (must keep working; also the `angus_methods.tools` plugin
 entry-point group), the tests that prove those aliases, the research documents under `docs/`
 (their file names and text; whether they ship publicly is the owner's open decision), the
-fixtures, the build prompt `CLAUDE_ORCHESTRATOR_PROMPT.md`, source citations naming the
+fixtures, source citations naming the
 video's author and the original video URLs (`@angusthenontechnical`) in five methods and
 their skill evidence files. Product strings (CLI help, web UI, reports, skill instructions,
 package metadata) say getem; skill reference text now says "the creator".
@@ -119,7 +119,7 @@ product (no API keys set, no Ollama running), on Python 3.13.
 
 ## Result
 
-The verification gate in section 7 of `CLAUDE_ORCHESTRATOR_PROMPT.md` passes:
+The verification gate in the build prompt (since removed from the repository) passes:
 
 | Gate item | Result |
 |---|---|
@@ -164,13 +164,13 @@ The verification gate in section 7 of `CLAUDE_ORCHESTRATOR_PROMPT.md` passes:
 ## Differences from the prompt, on purpose
 
 - `test_provider_selection` was changed, not only renamed: v2 asserted that
-  `ANTHROPIC_API_KEY` alone selects Anthropic, which section 5.2 forbids.
+  `ANTHROPIC_API_KEY` alone selects Anthropic, which the build prompt forbids.
 - `getem/analyzers.py` stays a top-level module instead of moving under `methods/`.
 - Two extra commands: `getem signals` and `getem outcome`. `getem run` also takes
   `--dry-run` and `--format csv|envelope`.
 - The generator (`tools_gen/`), council transcripts and sample runs moved to
-  `docs/reference/`. The method modules are now the source of truth; the generator is
-  kept for history and was not updated for the new layout.
+  `docs/reference/`, which has since been removed from the repository. The method modules
+  are the source of truth.
 - `unitedcapital-window.com` from the sample is reported as a near miss, not a signal:
   it has a trade word but none of group / partners / holdings / alliance / brands.
 

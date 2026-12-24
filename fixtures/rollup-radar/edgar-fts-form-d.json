@@ -1,5 +1,5 @@
 {
-  "_note": "Canned test fixture written by hand in the shape of an SEC EDGAR full-text search answer (efts.sec.gov/LATEST/search-index). Not a capture of a live response: the CIKs and accession numbers are made up. The first hit mirrors the 'GGG I LLC' Form D of 2024-03-06 named in docs/Rollup_Radar_Reel_and_Proposal.md.",
+  "_note": "Canned test fixture written by hand in the shape of an SEC EDGAR full-text search answer (efts.sec.gov/LATEST/search-index). Not a capture of a live response: the CIKs and accession numbers are made up. The first hit mirrors the 'GGG I LLC' Form D of 2024-03-06.",
   "took": 12,
   "timed_out": false,
   "hits": {

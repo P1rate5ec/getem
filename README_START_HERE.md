@@ -40,20 +40,16 @@ sandbox): the first live run is the real test.
 | `integrations/schedule/` | The daily job script and cron, systemd and launchd units. |
 | `skills/` | 30 Agent Skills (`skills/<slug>/SKILL.md` plus references and an example input). |
 | `examples/` | One example input per method. |
-| `fixtures/rollup-radar/` | Reel transcript, caption, trimmed metadata, a 198-line sample of the WhoisDS new-domain list, hand-written RDAP, EDGAR and Cert Spotter fixtures, and the labelled eval set (assembled from memory). |
+| `fixtures/rollup-radar/` | A 198-line sample of the WhoisDS new-domain list, hand-written RDAP, EDGAR and Cert Spotter fixtures, and the labelled eval set (assembled from memory). |
 | `integrations/` | Optional Docker Compose stack (changedetection.io, Activepieces) and webhook examples. |
 | `scripts/` | `secret_scan.sh` (the repository secret scan) and `rollup_eval.py` (radar recall and false flags on the eval set). |
 | `tests/` | The offline test suite. |
 | `docs/CONTRACTS.md` | The shared data shapes, settings and service functions every surface builds on. |
 | `docs/BUILD_REPORT.md` | What was built, what was fixed after review, what is still open, and the gate output. |
 | `docs/INTEGRATIONS.md` | Optional connectors and hooks from the 43-repo report. |
-| `docs/Angus_Sewell_Methods_Report.md` | The researched report on the 29 earlier methods: verdicts, caveats, sources. |
 | `docs/Angus_Methods_SOTA_Brief.md` | How people implemented each method in 2025–2026, and the gaps. |
 | `docs/Repo_Feasibility_Report.md` | Research on the 43 open-source repos from Corey Ganim's video, with feasibility verdicts. |
-| `docs/Rollup_Radar_Reel_and_Proposal.md` | The "Roll-Up Radar" reel (method #30), checks on its free data sources, and the getem proposal. |
-| `docs/reference/` | The v2 README, council review and generator that getem grew from. Reference only. |
 | `docs/future/krypt_inspiration.md` | **Phase 2 reference only**: krypt.cc UI style and Krypt app ideas. Not built. |
-| `CLAUDE_ORCHESTRATOR_PROMPT.md` | The master prompt this build followed. Its section 7 is the verification gate. |
 
 Not included on purpose: virtualenvs, caches, secrets or `.env` files, raw video/audio/frames, the Krypt repos, and a licence (not chosen yet).
 

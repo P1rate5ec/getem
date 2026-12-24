@@ -1,8 +1,8 @@
 """Method #30: Roll-Up Radar: spot private-equity roll-ups from new trade domain names
 
-Built for getem from the reel of Dec 17, 2026 (https://www.instagram.com/reel/DhDdkdWy6JH/);
-notes in docs/Rollup_Radar_Reel_and_Proposal.md. Unlike methods 1-29 this module was written
-by hand: the filter and the score live in _rollup.py, the data sources in connectors/rollup.py.
+Built for getem from the reel of Dec 17, 2026 (https://www.instagram.com/reel/DhDdkdWy6JH/).
+Unlike methods 1-29 this module was written by hand: the filter and the score live in
+_rollup.py, the data sources in connectors/rollup.py.
 
 Steps: feed (load the day's new names) -> candidates (filter in code) -> evidence (RDAP,
 site, certificates, Form D: supplied or looked up) -> filings (filing-first Form D search,

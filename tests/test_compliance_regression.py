@@ -1,4 +1,4 @@
-"""Compliance regression tests (docs: CLAUDE_ORCHESTRATOR_PROMPT.md section 5.8).
+"""Compliance regression tests.
 
 Fully offline. Each test goes through the same path a person uses (service.run_method
 or the CLI) wherever that is possible, so a rail that only works when called directly
