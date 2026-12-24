@@ -308,6 +308,23 @@ def test_each_captured_day_keeps_the_compressed_list_a_manifest_and_every_near_m
     assert rollup.verify_archive() == []
 
 
+def test_the_archive_is_the_radars_own_filter_result_from_a_single_pass(feed, monkeypatch):
+    # names that match only a platform phrase or a phrase suffix, with no trade and no suffix word
+    feed.days[D(1)] = ["apexhomeservices.com", "summitfieldservices.com", "apexfacilityservices.net",
+                       "apexofamerica.com", "joesplumbing.com", "plainshop.com"]
+    seen, real = [], radar_ops.R.classify
+    monkeypatch.setattr(radar_ops.R, "classify", lambda d, *a, **k: (seen.append(d), real(d, *a, **k))[1])
+    r = watch()
+    assert r["status"] == "ok"
+    radar = next(s for s in r["data"]["result"]["steps"] if s["name"] == "radar")["output"]
+    doc = radar_ops.load_near_misses(D(1))
+    assert sorted(doc["flagged"]) == ["apexhomeservices.com", "summitfieldservices.com"] == sorted(s["key"] for s in radar["signals"])
+    assert {n["domain"] for n in doc["near_misses"]} == {"apexfacilityservices.net", "apexofamerica.com", "joesplumbing.com"}
+    assert doc["near_misses"] == radar["near_misses"] and doc["near_miss_counts"] == radar["near_miss_counts"]
+    assert doc["scanned"] == 6 and "all_near_misses" not in json.dumps(r["data"])
+    assert len(seen) == len(set(seen)) == 5                                    # each name classified once, not twice
+
+
 def test_a_kept_day_is_never_replaced_by_a_smaller_or_empty_download(feed, monkeypatch):
     feed.days[D(1)] = names("a") + ["extra-one.com"]
     watch()

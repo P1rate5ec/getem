@@ -76,46 +76,19 @@ def _span(first: date, last: date) -> list[str]:
 
 # -- near misses ---------------------------------------------------------------------------
 
-def full_near_misses(domains: list[Any], trades: Any = None, suffixes: Any = None) -> dict[str, Any]:
-    """Every near miss of a day with its reason (the report keeps only the closest few).
-    Uses the same classify() as the radar's filter, so the two always agree."""
-    kws, sfx = R.trade_keywords(trades), R.suffix_words(suffixes)
-    near: list[dict[str, Any]] = []
-    flagged: list[str] = []
-    seen: set[str] = set()
-    for raw in domains:
-        d = R.clean_domain(raw)
-        if not d or d in seen:
-            continue
-        seen.add(d)
-        flat = d.replace("-", "")
-        if not any(w in flat for w in sfx) and not any(k in flat for k, _ in kws):
-            continue
-        c = R.classify(d, kws, sfx)
-        if c["status"] == "flagged":
-            flagged.append(c["domain"])
-        elif c["status"] == "near_miss":
-            near.append({"domain": c["domain"], "reason_code": c["reason_code"], "trade": c["trade"],
-                         "why_not_flagged": c["reason"]})
-    counts: dict[str, int] = {}
-    for n in near:
-        counts[n["reason_code"]] = counts.get(n["reason_code"], 0) + 1
-    order = {code: i for i, code in enumerate(R.NEAR_MISS_ORDER)}
-    near.sort(key=lambda n: order.get(n["reason_code"], len(order)))   # stable: closest misses first
-    return {"scanned": len(seen), "flagged": flagged, "near_miss_total": len(near),
-            "near_miss_counts": dict(sorted(counts.items())), "near_misses": near}
-
-
 def near_file(day: str) -> Path:
     return rollup.archive_file(day).with_name(f"{day}.near.json.gz")
 
 
-def keep_near_misses(day: str, domains: list[Any], trades: Any = None, suffixes: Any = None) -> dict[str, Any]:
-    """Keep the day's full near-miss list in the archive. Idempotent: the same list and the
-    same filter give the same bytes, and then nothing is written."""
-    res = full_near_misses(domains, trades, suffixes)
-    doc = {"feed_date": day, "filter_version": getattr(R, "FILTER_VERSION", None),
-           "custom_filter": bool(trades or suffixes), **res}
+def keep_near_misses(day: str, res: dict[str, Any], *, custom_filter: bool = False) -> dict[str, Any]:
+    """Keep the day's full near-miss list in the archive. 'res' is what _rollup.filter_domains
+    returned for the day: the archive holds the radar's own result, so the two cannot differ.
+    Idempotent: the same list and the same filter give the same bytes, and then nothing is
+    written."""
+    doc = {"feed_date": day, "filter_version": res["filter_version"], "custom_filter": bool(custom_filter),
+           "scanned": res["scanned"], "flagged": [c["domain"] for c in res["flagged"]],
+           "near_miss_total": res["near_miss_total"], "near_miss_counts": res["near_miss_counts"],
+           "near_misses": res["all_near_misses"]}
     blob = gzip.compress(json.dumps(doc, sort_keys=True, ensure_ascii=False).encode("utf-8"), mtime=0)
     path, sha = near_file(day), rollup._sha(blob)
     try:
@@ -494,7 +467,9 @@ def replay(slug: str, base: dict[str, Any], source: Any, *, feed_date: Any = Non
                 names = rollup.read_domain_file(path)
                 a = rollup.archive_day(day, names, source="import", source_url=Path(path).name,
                                        source_sha256=rollup._sha(Path(path).read_bytes()))
-                keep_near_misses(day, a["domains"], data.get("trades"), data.get("suffixes"))
+                trades, suffixes = data.get("trades"), data.get("suffixes")
+                keep_near_misses(day, R.filter_domains(a["domains"], trades, suffixes),
+                                 custom_filter=bool(trades or suffixes))
                 kept = record_day(day, captured=True, fetched=False, count=a["count"], sha256=a["sha256"],
                                   run_id=rec.get("run_id"), run_status=rec.get("status"), via="import")["status"]
             except (OSError, ConnectorUnavailable) as e:

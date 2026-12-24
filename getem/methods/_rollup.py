@@ -571,7 +571,9 @@ def _prefilter(keywords: tuple[tuple[str, str], ...], suffixes: tuple[str, ...])
 
 
 def filter_domains(domains: list[Any], trades: Any = None, suffixes: Any = None) -> dict[str, Any]:
-    """Run the filter over a whole feed. Deterministic; input order is kept."""
+    """Run the filter over a whole feed. Deterministic; input order is kept.
+    'near_misses' is cut to the closest NEAR_MISS_LIMIT for the report; 'all_near_misses' is
+    the full list, for the day's archive."""
     kws, sfx = trade_keywords(trades), suffix_words(suffixes)
     quick = _prefilter(tuple(kws), sfx)
     flagged: list[dict[str, Any]] = []
@@ -598,6 +600,7 @@ def filter_domains(domains: list[Any], trades: Any = None, suffixes: Any = None)
         counts[n["reason_code"]] = counts.get(n["reason_code"], 0) + 1
     near.sort(key=lambda n: NEAR_MISS_ORDER.index(n["reason_code"]))  # stable: closest misses first
     return {"scanned": scanned, "com_scanned": com, "flagged": flagged, "near_misses": near[:NEAR_MISS_LIMIT],
+            "all_near_misses": near,
             "near_miss_total": len(near), "near_miss_counts": dict(sorted(counts.items())),
             "trade_keywords": len(kws), "suffixes": list(sfx),
             "filter_version": FILTER_VERSION}
